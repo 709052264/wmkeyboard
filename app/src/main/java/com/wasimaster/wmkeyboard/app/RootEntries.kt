@@ -104,11 +104,7 @@ internal val RootEntries: List<RootEntry> = listOf(
         R.string.home_emoji_title, R.string.home_emoji_subtitle,
         R.string.search_kw_emoji, RootGroup.FEATURES,
     ),
-    RootEntry(
-        "voice", Icons.Outlined.Mic,
-        R.string.home_voice_title, R.string.home_voice_subtitle,
-        R.string.search_kw_voice, RootGroup.FEATURES,
-    ),
+    // [strip] removed: voice
     RootEntry(
         "clipboard", Icons.Outlined.ContentPaste,
         R.string.home_clipboard_title, R.string.home_clipboard_subtitle,
@@ -120,12 +116,7 @@ internal val RootEntries: List<RootEntry> = listOf(
         R.string.search_kw_expander, RootGroup.FEATURES,
         level = SettingLevel.STANDARD,
     ),
-    RootEntry(
-        "ai", Icons.Outlined.AutoAwesome,
-        R.string.home_ai_title, R.string.home_ai_subtitle,
-        R.string.search_kw_ai, RootGroup.FEATURES,
-        level = SettingLevel.STANDARD,
-    ),
+    // [strip] removed: ai
     RootEntry(
         "tools", Icons.Outlined.Widgets,
         R.string.home_tools_title, R.string.home_tools_subtitle,
@@ -133,11 +124,7 @@ internal val RootEntries: List<RootEntry> = listOf(
     ),
     // Whole features on or off (SETTINGS_REDESIGN.md §3). Shown at every
     // depth: the person who wants less of the app is the one it is for.
-    RootEntry(
-        "extensions", Icons.Outlined.Extension,
-        R.string.extensions_title, R.string.extensions_subtitle,
-        R.string.search_kw_extensions, RootGroup.FEATURES,
-    ),
+    // [strip] removed: extensions
     RootEntry(
         "accessibility", Icons.Outlined.Accessibility,
         R.string.home_accessibility_title, R.string.home_accessibility_subtitle,

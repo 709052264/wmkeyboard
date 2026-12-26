@@ -686,7 +686,7 @@ object BuiltInLayouts {
      * whoever types Probhat picks it from the language screen, and Avro is what
      * the rest of Bangladesh types on.
      */
-    val defaultEnabledIds: List<String> = listOf(QWERTY_ID, AVRO_ID)
+    val defaultEnabledIds: List<String> = listOf(QWERTY_ID) // [strip]
 }
 
 // ---------------------------------------------------------------------------

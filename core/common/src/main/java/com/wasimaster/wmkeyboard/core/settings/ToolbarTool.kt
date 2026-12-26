@@ -417,6 +417,7 @@ val NetworkOnlyTools: Set<ToolbarTool> = setOf(
 // zxing-cpp where ML Kit's barcode reader is not, and text scan, which reads
 // with PaddleOCR on MNN where neither ML Kit nor LiteRT is.
 fun isSupportedTool(tool: ToolbarTool): Boolean = when {
+    isStrippedTool(tool) -> false // [strip]
     // Nothing but a connection to offer, so not in the offline build (#292).
     OfflineBuild.isThisBuild && tool in NetworkOnlyTools -> false
     !BuildConfig.ENABLE_GRAMMAR && tool == ToolbarTool.GRAMMAR -> false
@@ -627,3 +628,56 @@ val LargeTabletToolbarTools: List<ToolbarTool> = listOf(
  */
 enum class ColorVisionFilter { NONE, DEUTERANOPIA, PROTANOPIA, TRITANOPIA, GRAYSCALE }
 
+// [strip] Extensions, online tools and AI
+private fun isStrippedTool(tool: ToolbarTool): Boolean = when (tool) {
+    ToolbarTool.GIF,
+    ToolbarTool.STICKER,
+    ToolbarTool.EMOJI_MIX,
+    ToolbarTool.OCR,
+    ToolbarTool.QR_SCAN,
+    ToolbarTool.DOC_SCAN,
+    ToolbarTool.HANDWRITING,
+    ToolbarTool.NOTES,
+    ToolbarTool.QUICK_NOTE,
+    ToolbarTool.VOCABULARY,
+    ToolbarTool.CALCULATOR,
+    ToolbarTool.UNIT_CONVERT,
+    ToolbarTool.CURRENCY,
+    ToolbarTool.WEB_SEARCH,
+    ToolbarTool.IMAGE_SEARCH,
+    ToolbarTool.WIKIPEDIA,
+    ToolbarTool.CAMERA,
+    ToolbarTool.GALLERY,
+    ToolbarTool.CALENDAR,
+    ToolbarTool.CLOCK,
+    ToolbarTool.PASSWORD_GEN,
+    ToolbarTool.QR_GEN,
+    ToolbarTool.TEXT_REPEAT,
+    ToolbarTool.TYPING_TEST,
+    ToolbarTool.READ_BACK,
+    ToolbarTool.LEARN_FROM_TEXT,
+    ToolbarTool.FIND_REPLACE,
+    ToolbarTool.MODES,
+    ToolbarTool.MEDIA_CONTROL,
+    ToolbarTool.APP_LAUNCHER,
+    ToolbarTool.WEATHER,
+    ToolbarTool.LOCATION,
+    ToolbarTool.FLASHLIGHT,
+    ToolbarTool.COMPASS,
+    ToolbarTool.LEVEL,
+    ToolbarTool.MOON_PHASE,
+    ToolbarTool.MUSIC_ID,
+    ToolbarTool.SPEED_TEST,
+    ToolbarTool.KDE_CONNECT,
+    ToolbarTool.SEND_FILES,
+    ToolbarTool.HOME_ASSISTANT,
+    ToolbarTool.REMOTE,
+    ToolbarTool.BROWSER,
+    ToolbarTool.TRANSLATE,
+    ToolbarTool.AI,
+    ToolbarTool.AI_REPLY,
+    ToolbarTool.VOICE,
+    ToolbarTool.GRAMMAR,
+    -> true
+    else -> false
+}

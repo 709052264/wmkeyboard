@@ -61,7 +61,7 @@ internal const val ExtensionRoutePattern = "extension/{extension}"
 internal fun extensionRoute(extension: Extension): String = "extension/${extension.name}"
 
 /** The bundles switched on, for every settings screen. All of them until the nav host says otherwise. */
-internal val LocalExtensions = compositionLocalOf { Extension.All }
+internal val LocalExtensions = compositionLocalOf<Set<Extension>> { emptySet() } // [strip]
 
 /** Whether [extension] is on where this is composed; see [LocalExtensions]. */
 @Composable
@@ -236,6 +236,7 @@ internal fun routeWithExtensions(route: String, enabled: Set<Extension>): String
 internal fun List<SettingsSearchEntry>.withExtensions(enabled: Set<Extension>): List<SettingsSearchEntry> =
     if (enabled.size == Extension.entries.size) this
     else filter { entry ->
+        !isStrippedRoute(entry.route) && // [strip]
         extensionRedirect(entry.route, enabled) == null &&
             (entry.screenPattern?.let { Extension.owningRoute(it)?.let { ext -> ext in enabled } } ?: true) &&
             (entry.tool?.let { Extension.owning(it)?.let { ext -> ext in enabled } } ?: true)
@@ -431,3 +432,8 @@ internal fun ExtensionDetailSettings(
         }
     }
 }
+
+// [strip]
+private fun isStrippedRoute(route: String): Boolean =
+    route == "ai" || route.startsWith("ai_") || route == "voice" ||
+        route == "extensions" || route.startsWith("extension/")

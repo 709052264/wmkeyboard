@@ -233,7 +233,7 @@ enum class Extension(
  * The bundles switched on, for every reader: the stored set, or everything
  * for an install that never stored one. See [AppUiSettings.extensions].
  */
-fun KeyboardSettings.extensionsResolved(): Set<Extension> = appUi.extensions ?: Extension.All
+fun KeyboardSettings.extensionsResolved(): Set<Extension> = emptySet() // [strip]
 
 /** Whether [extension] is on; see [extensionsResolved]. */
 fun KeyboardSettings.extensionOn(extension: Extension): Boolean = extension in extensionsResolved()

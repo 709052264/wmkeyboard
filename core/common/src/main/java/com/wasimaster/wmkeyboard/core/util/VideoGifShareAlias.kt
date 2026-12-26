@@ -16,7 +16,8 @@ object VideoGifShareAlias {
     const val NAME = "com.wasimaster.wmkeyboard.app.VideoGifShareAlias"
 
     /** Puts the entry in other apps' share sheets, or takes it out. Does nothing when it is that way already. */
-    fun sync(context: Context, on: Boolean) {
+    fun sync(context: Context, @Suppress("UNUSED_PARAMETER") requested: Boolean) {
+        val on = false // [strip]
         runCatching {
             val component = ComponentName(context.packageName, NAME)
             val packages = context.packageManager

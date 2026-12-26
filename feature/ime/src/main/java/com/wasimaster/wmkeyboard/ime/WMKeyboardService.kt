@@ -46567,6 +46567,7 @@ open class WMKeyboardService : InputMethodService() {
     }
 
     private fun startVoice() {
+        if (!isSupportedTool(ToolbarTool.VOICE)) return // [strip]
         // A microphone held open across the last clip's transcription (#957)
         // is the new capture's to take over. However else this start ends,
         // by a refusal or by a capture that wants another microphone, it shuts.
@@ -46631,6 +46632,7 @@ open class WMKeyboardService : InputMethodService() {
     }
 
     private fun openVoiceSession() {
+        if (!isSupportedTool(ToolbarTool.VOICE)) return // [strip]
         // The next phrase of the same dictation keeps the Send it is owed
         // ([voiceSendArmed]); a start after an error owes none.
         val armed = voiceSendArmed && _uiState.value.voice.status != VoiceStatus.ERROR
@@ -49775,6 +49777,7 @@ open class WMKeyboardService : InputMethodService() {
      * below is an idle strip being put away.
      */
     private fun toggleVoiceStrip() {
+        if (!isSupportedTool(ToolbarTool.VOICE)) return // [strip]
         if (_uiState.value.voice.strip) {
             closeVoiceStrip()
             return
@@ -49874,6 +49877,7 @@ open class WMKeyboardService : InputMethodService() {
 
     /** Voice tool tap in bar mode: collapse the keyboard to the bar, or restore it. */
     private fun toggleVoiceBar() {
+        if (!isSupportedTool(ToolbarTool.VOICE)) return // [strip]
         val state = _uiState.value
         if (state.secureField) {
             vibrate()

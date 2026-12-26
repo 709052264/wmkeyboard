@@ -4587,7 +4587,7 @@ data class KeyboardSettings(
     val layoutDisplayNames: Map<String, String> = emptyMap(),
     /** Languages of [enabledLayoutIds], deduped, in switch order. */
     val enabledLanguages: List<LanguageDef> =
-        listOf(LanguageRegistry.byId("en"), LanguageRegistry.byId("bn")),
+        listOf(LanguageRegistry.byId("en")), // [strip]
     /**
      * Secondary languages per primary language id: while typing the primary,
      * these languages' dictionaries also feed suggestions (HeliBoard-style
@@ -16667,8 +16667,8 @@ class SettingsRepository(private val context: Context) {
             // those tools stays stored and comes back with the bundle.
             enabledTools = (ToolbarTool.entries - decodeDisabledTools(p[DISABLED_TOOLS]) - ActionOnlyTools)
                 .let { tools ->
-                    val bundles = p[EXTENSIONS_ENABLED]?.let(Extension::decode) ?: Extension.All
-                    tools.filter(bundles::allows)
+                    val bundles = emptySet<Extension>() // [strip]
+                    tools.filter { bundles.allows(it) && isSupportedTool(it) }
                 },
             toolboxOrder = decodeToolOrder(p[TOOLBOX_ORDER]),
             toolboxHintDismissed = p[TOOLBOX_HINT_DISMISSED] ?: defaults.toolboxHintDismissed,
@@ -16756,7 +16756,7 @@ class SettingsRepository(private val context: Context) {
             todo = TodoPrefs.read(p, defaults.todo),
             send = SendPrefs.read(p, defaults.send),
             lookup = LookupPrefs.read(p, defaults.lookup),
-            semanticSearch = SemanticSearchPrefs.read(p, defaults.semanticSearch),
+            semanticSearch = SemanticSearchSettings(), // [strip]
             gallery = GalleryPrefs.read(p, defaults.gallery),
             powerSaving = readPowerSaving(p, defaults),
             dataSaver = dataSaverFromPrefs(p, defaults),
@@ -17396,7 +17396,7 @@ class SettingsRepository(private val context: Context) {
                 ?: defaults.appUi.keyboardPreviewButton,
             aiChatButtonEverywhere = p[SETTINGS_AI_CHAT_BUTTON_EVERYWHERE]
                 ?: defaults.appUi.aiChatButtonEverywhere,
-            settingsAssistant = p[SETTINGS_ASSISTANT] ?: defaults.appUi.settingsAssistant,
+            settingsAssistant = false, // [strip]
             settingLinks = p[SETTINGS_SETTING_LINKS]
                 ?.let { runCatching { SettingLinkMode.valueOf(it) }.getOrNull() }
                 ?: defaults.appUi.settingLinks,
@@ -18587,7 +18587,7 @@ class SettingsRepository(private val context: Context) {
             modelKeepMinutes = p[VOICE_MODEL_KEEP_MINUTES]?.takeIf { it in VoiceBarSettings.MODEL_KEEP_CHOICES }
                 ?: defaults.voiceBar.modelKeepMinutes,
             holdPicksTypingMode = p[VOICE_HOLD_PICKS_MODE] ?: defaults.voiceBar.holdPicksTypingMode,
-            systemInput = p[VOICE_SYSTEM_INPUT] ?: defaults.voiceBar.systemInput,
+            systemInput = false, // [strip]
             resumeOnShow = p[VOICE_RESUME_ON_SHOW] ?: defaults.voiceBar.resumeOnShow,
             pauseMedia = p[VOICE_PAUSE_MEDIA] ?: defaults.voiceBar.pauseMedia,
             sendAfter = p[VOICE_SEND_AFTER] ?: defaults.voiceBar.sendAfter,
@@ -19314,9 +19314,9 @@ class SettingsRepository(private val context: Context) {
             diffView = p[AI_DIFF_VIEW] ?: defaults.ai.diffView,
             diffOpensFirst = p[AI_DIFF_OPENS_FIRST] ?: defaults.ai.diffOpensFirst,
             stripMarkdown = p[AI_STRIP_MARKDOWN] ?: defaults.ai.stripMarkdown,
-            selectionMenu = p[AI_SELECTION_MENU] ?: defaults.ai.selectionMenu,
-            assistant = p[AI_ASSISTANT] ?: defaults.ai.assistant,
-            assistantVoice = p[AI_ASSISTANT_VOICE] ?: defaults.ai.assistantVoice,
+            selectionMenu = false, // [strip]
+            assistant = false, // [strip]
+            assistantVoice = false, // [strip]
             historyEnabled = p[AI_HISTORY_ENABLED] ?: defaults.ai.historyEnabled,
             historyMax = p[AI_HISTORY_MAX] ?: defaults.ai.historyMax,
             keepChats = p[AI_KEEP_CHATS] ?: defaults.ai.keepChats,
@@ -19328,7 +19328,7 @@ class SettingsRepository(private val context: Context) {
             chatSpeak = p[AI_CHAT_SPEAK]?.let { com.wasimaster.wmkeyboard.core.tools.AiSpeakReplies.of(it) } ?: defaults.ai.chatSpeak,
             beforeCursorChars = p[AI_BEFORE_CURSOR_CHARS]
                 ?: defaults.ai.beforeCursorChars,
-            stripSuggest = p[AI_STRIP_SUGGEST] ?: defaults.ai.stripSuggest,
+            stripSuggest = false, // [strip]
             stripSuggestChars = p[AI_STRIP_SUGGEST_CHARS] ?: defaults.ai.stripSuggestChars,
             stripSuggestWordOnly = p[AI_STRIP_SUGGEST_WORD_ONLY] ?: defaults.ai.stripSuggestWordOnly,
             stripSuggestComposing = p[AI_STRIP_SUGGEST_COMPOSING] ?: defaults.ai.stripSuggestComposing,
@@ -19337,7 +19337,7 @@ class SettingsRepository(private val context: Context) {
             stripSuggestDisplay = p[AI_STRIP_SUGGEST_DISPLAY]
                 ?.let { runCatching { AiSuggestDisplay.valueOf(it) }.getOrNull() }
                 ?: defaults.ai.stripSuggestDisplay,
-            stripSuggestChat = p[AI_STRIP_SUGGEST_CHAT] ?: defaults.ai.stripSuggestChat,
+            stripSuggestChat = false, // [strip]
             stripSuggestIdleMs = p[AI_STRIP_SUGGEST_IDLE]?.coerceIn(AiStripIdleRange)
                 ?: defaults.ai.stripSuggestIdleMs,
             stripSuggestComposingDelayMs = p[AI_STRIP_SUGGEST_COMPOSING_DELAY]?.coerceIn(AiStripComposingDelayRange)
@@ -19381,7 +19381,7 @@ class SettingsRepository(private val context: Context) {
                     ?: defaults.ai.reply.imageMode,
                 tidyUp = p[AI_REPLY_TIDY_UP] ?: defaults.ai.reply.tidyUp,
                 keepHistory = p[AI_REPLY_KEEP_HISTORY] ?: defaults.ai.reply.keepHistory,
-                catchScreenshots = p[AI_REPLY_CATCH_SCREENSHOTS] ?: defaults.ai.reply.catchScreenshots,
+                catchScreenshots = false, // [strip]
                 stripChip = p[AI_REPLY_STRIP_CHIP] ?: defaults.ai.reply.stripChip,
             ),
             memory = AiMemorySettings(

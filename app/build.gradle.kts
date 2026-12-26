@@ -346,7 +346,7 @@ android {
         buildConfigField("Boolean", "ENABLE_ML_KIT_SCANNERS", "$googleSdks")
         buildConfigField("Boolean", "ENABLE_GRAMMAR", "true")
         // On-device AI everywhere (llama.cpp, GGUF); LiteRT-LM only with Google's SDKs.
-        buildConfigField("Boolean", "ENABLE_LOCAL_LLM", "true")
+        buildConfigField("Boolean", "ENABLE_LOCAL_LLM", "false") // [strip]
         buildConfigField("Boolean", "ENABLE_LITERT_LM", "$googleSdks")
         buildConfigField("Boolean", "ENABLE_WHISPER", "$googleSdks")
         // OAuth client ids for the Dropbox and OneDrive backup destinations.

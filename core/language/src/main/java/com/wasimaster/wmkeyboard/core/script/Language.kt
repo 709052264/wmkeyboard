@@ -3881,7 +3881,8 @@ object LanguageRegistry {
      * say, that the user cannot reach.
      */
     private val handWrittenAll: List<LanguageDef> =
-        (handWritten + handWrittenMore + CorpusLanguages.all).map(::withOtherTables)
+        (handWritten + handWrittenMore + CorpusLanguages.all)
+            .filter(::isKeptLanguage) /* [strip] */.map(::withOtherTables)
 
     /**
      * The generated half: the Keyman languages, then the ones only Gboard has,
@@ -3895,8 +3896,13 @@ object LanguageRegistry {
     private val generatedAll: List<LanguageDef> by lazy {
         val viewer = ContestedRegionNames.viewerRegion()
         (KeymanLanguages.all + GboardLanguages.all + SamsungLanguages.all + RomanizedLanguages.all)
+            .filter(::isKeptLanguage) // [strip]
             .map { withOtherTables(ContestedRegionNames.forViewer(it, viewer)) }
     }
+
+    // [strip]
+    private fun isKeptLanguage(lang: LanguageDef): Boolean =
+        lang.id.substringBefore('-') in setOf("en", "zh", "yue", "fancy")
 
     /** [lang] with the layouts the tables of layouts by language give it. */
     private fun withOtherTables(lang: LanguageDef): LanguageDef {

@@ -49,7 +49,7 @@ object ClockAppEntry {
     private fun apply(context: Context) {
         val component = ComponentName(context.packageName, ALIAS)
         val on = context.packageManager.getComponentEnabledSetting(component) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-        val wanted = !hasOtherClockApp(context)
+        val wanted = false // [strip]
         if (on == wanted) return
         context.packageManager.setComponentEnabledSetting(
             component,

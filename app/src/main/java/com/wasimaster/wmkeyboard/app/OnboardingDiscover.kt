@@ -239,7 +239,7 @@ internal fun discoverFeatures(
     // this card is its opt-in, so every persona gets it and it is never the
     // one a cap trims off.
     val base = mutableListOf(
-        Chips, Modes, Hotwords, Toolbox, Photos, Clipboard, Snippets, Otp, Fancy, Ai,
+        Chips, /* [strip] */ Hotwords, Toolbox, Photos, Clipboard, Snippets, Otp, Fancy, Ai,
     )
     if (persona.personaDepth == PersonaDepth.POWER) {
         base += Whisper

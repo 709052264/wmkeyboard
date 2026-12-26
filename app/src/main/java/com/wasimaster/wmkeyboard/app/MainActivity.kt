@@ -1678,13 +1678,7 @@ private fun SettingsNavGraph(
             }
         }
         composable(MusicApps.ROUTE) {
-            SettingsScreen(
-                stringResource(R.string.musicapps_title),
-                { navController.goBack() },
-                route = MusicApps.ROUTE,
-            ) {
-                MusicAppsScreen(repository, settings)
-            }
+            LaunchedEffect(Unit) { navController.popBackStack() } // [strip]
         }
         composable(CustomButtons.ROUTE) {
             SettingsScreen(
@@ -1705,52 +1699,19 @@ private fun SettingsNavGraph(
             }
         }
         composable(LauncherAppIcons.ROUTE) {
-            SettingsScreen(
-                stringResource(R.string.launcherappicons_title),
-                { navController.goBack() },
-                route = LauncherAppIcons.ROUTE,
-            ) {
-                LauncherAppIconsScreen(repository, settings)
-            }
+            LaunchedEffect(Unit) { navController.popBackStack() } // [strip]
         }
         composable(LauncherCombos.ROUTE) {
-            SettingsScreen(
-                stringResource(R.string.launchercombos_title),
-                { navController.goBack() },
-                route = LauncherCombos.ROUTE,
-            ) {
-                LauncherCombosScreen(repository, settings)
-            }
+            LaunchedEffect(Unit) { navController.popBackStack() } // [strip]
         }
         composable("kdeconnect/devices") {
-            SettingsScreen(
-                stringResource(R.string.kdeconnect_devices_title),
-                { navController.goBack() },
-                route = "kdeconnect/devices",
-                subtitle = stringResource(R.string.kdeconnect_devices_screen_subtitle),
-            ) {
-                com.wasimaster.wmkeyboard.app.kdeconnect.KdeDevicesScreen(repository, settings)
-            }
+            LaunchedEffect(Unit) { navController.popBackStack() } // [strip]
         }
         composable("send/instances") {
-            SettingsScreen(
-                stringResource(R.string.send_instances_screen_title),
-                { navController.goBack() },
-                route = "send/instances",
-                subtitle = stringResource(R.string.send_instances_screen_subtitle),
-            ) {
-                com.wasimaster.wmkeyboard.app.send.SendInstancesScreen(repository, settings)
-            }
+            LaunchedEffect(Unit) { navController.popBackStack() } // [strip]
         }
         composable("send/history") {
-            SettingsScreen(
-                stringResource(R.string.send_history_screen_title),
-                { navController.goBack() },
-                route = "send/history",
-                subtitle = stringResource(R.string.send_history_screen_subtitle),
-            ) {
-                com.wasimaster.wmkeyboard.app.send.SendHistoryScreen(repository, settings)
-            }
+            LaunchedEffect(Unit) { navController.popBackStack() } // [strip]
         }
         composable("files/servers") {
             SettingsScreen(
@@ -2173,121 +2134,47 @@ private fun SettingsNavGraph(
             }
         }
         composable("vocab/packs") {
-            SettingsScreen(stringResource(R.string.vocab_packs_title), { navController.goBack() }, route = "vocab/packs") {
-                VocabPacksScreen(repository, settings) { route -> navController.navigate(route) }
-            }
+            LaunchedEffect(Unit) { navController.popBackStack() } // [strip]
         }
         composable("vocab/lists") {
-            SettingsScreen(stringResource(R.string.vocab_lists_title), { navController.goBack() }, route = "vocab/lists") {
-                VocabListsScreen(repository, settings) { route -> navController.navigate(route) }
-            }
+            LaunchedEffect(Unit) { navController.popBackStack() } // [strip]
         }
-        composable("vocab/list/{packId}") { backStackEntry ->
-            val packId = backStackEntry.arguments?.getString("packId").orEmpty()
-            SettingsScreen(
-                stringResource(R.string.vocab_list_edit_title),
-                { navController.goBack() },
-                route = vocabListRoute(packId),
-            ) {
-                VocabListEditorScreen(packId, repository, settings) { route ->
-                    if (route == "vocab/lists") navController.goBack() else navController.navigate(route)
-                }
-            }
+        composable("vocab/list/{packId}") {
+            LaunchedEffect(Unit) { navController.popBackStack() } // [strip]
         }
         composable("vocab/review") {
-            SettingsScreen(stringResource(R.string.vocab_review_title), { navController.goBack() }, route = "vocab/review") {
-                VocabReviewScreen(repository, settings) { route -> navController.navigate(route) }
-            }
+            LaunchedEffect(Unit) { navController.popBackStack() } // [strip]
         }
-        composable("vocab/browse?pack={pack}") { backStackEntry ->
-            val pack = backStackEntry.arguments?.getString("pack")?.takeIf { it.isNotEmpty() }
-            SettingsScreen(stringResource(R.string.vocab_browse_title), { navController.goBack() }, route = "vocab/browse") {
-                VocabBrowseScreen(settings, pack) { route -> navController.navigate(route) }
-            }
+        composable("vocab/browse?pack={pack}") {
+            LaunchedEffect(Unit) { navController.popBackStack() } // [strip]
         }
-        composable("vocab/word/{packId}/{word}") { backStackEntry ->
-            val packId = backStackEntry.arguments?.getString("packId").orEmpty()
-            val word = android.net.Uri.decode(backStackEntry.arguments?.getString("word").orEmpty())
-            SettingsScreen(word, { navController.goBack() }, route = vocabWordRoute(packId, word)) {
-                VocabWordScreen(packId, word, settings) { route -> navController.navigate(route) }
-            }
+        composable("vocab/word/{packId}/{word}") {
+            LaunchedEffect(Unit) { navController.popBackStack() } // [strip]
         }
         composable("homeassistant/entities") {
-            SettingsScreen(stringResource(R.string.ha_entities_title), { navController.goBack() }, route = "homeassistant/entities") {
-                com.wasimaster.wmkeyboard.app.homeassistant.HaEntitiesScreen(repository, settings)
-            }
+            LaunchedEffect(Unit) { navController.popBackStack() } // [strip]
         }
         composable(MUSIC_HISTORY_ROUTE) {
-            SettingsScreen(stringResource(R.string.music_history_title), { navController.goBack() }, route = MUSIC_HISTORY_ROUTE) {
-                MusicHistoryScreen(settings)
-            }
+            LaunchedEffect(Unit) { navController.popBackStack() } // [strip]
         }
         composable("clock") {
-            // A timer's or the stopwatch's notification opens its own section.
-            val tab = (LocalContext.current as? android.app.Activity)?.intent
-                ?.getStringExtra(com.wasimaster.wmkeyboard.core.clock.ClockNotifications.EXTRA_TAB)
-            SettingsScreen(
-                stringResource(R.string.clock_title),
-                { navController.goBack() },
-                route = "clock",
-                actions = { ToolTuckButton(ToolbarTool.CLOCK, "clock") },
-            ) {
-                ClockScreen(tab) { route -> navController.navigate(route) }
-            }
+            LaunchedEffect(Unit) { navController.popBackStack() } // [strip]
         }
         composable("notes") {
-            SettingsScreen(
-                stringResource(R.string.notes_title),
-                { navController.goBack() },
-                route = "notes",
-                actions = { ToolTuckButton(ToolbarTool.NOTES, "notes") },
-            ) {
-                NotesListScreen(repository, settings) { route -> navController.navigate(route) }
-            }
+            LaunchedEffect(Unit) { navController.popBackStack() } // [strip]
         }
-        composable("notes/edit/{noteId}") { backStackEntry ->
-            // 0 is "a note that does not exist yet", which the Add button opens.
-            val noteId = backStackEntry.arguments?.getString("noteId")?.toLongOrNull() ?: 0L
-            SettingsScreen(
-                stringResource(if (noteId == 0L) R.string.notes_new_title else R.string.notes_edit_title),
-                { navController.goBack() },
-                route = noteEditRoute(noteId),
-            ) {
-                NoteEditorScreen(
-                    settings,
-                    noteId,
-                    onOpenNote = { other -> navController.navigate(noteEditRoute(other)) },
-                    onNavigate = { route -> navController.navigate(route) },
-                ) { navController.goBack() }
-            }
+        composable("notes/edit/{noteId}") {
+            LaunchedEffect(Unit) { navController.popBackStack() } // [strip]
         }
         // The keyboard's rich editor sends a note here to add a picture (#1586).
-        composable("notes/edit/{noteId}/add/{kind}") { backStackEntry ->
-            val noteId = backStackEntry.arguments?.getString("noteId")?.toLongOrNull() ?: 0L
-            val kind = backStackEntry.arguments?.getString("kind")
-            SettingsScreen(
-                stringResource(if (noteId == 0L) R.string.notes_new_title else R.string.notes_edit_title),
-                { navController.goBack() },
-                route = noteEditRoute(noteId),
-            ) {
-                NoteEditorScreen(
-                    settings,
-                    noteId,
-                    onOpenNote = { other -> navController.navigate(noteEditRoute(other)) },
-                    onNavigate = { route -> navController.navigate(route) },
-                    startAdd = kind,
-                ) { navController.goBack() }
-            }
+        composable("notes/edit/{noteId}/add/{kind}") {
+            LaunchedEffect(Unit) { navController.popBackStack() } // [strip]
         }
         composable("notes/tags") {
-            SettingsScreen(stringResource(R.string.notes_tags_title), { navController.goBack() }, route = "notes/tags") {
-                NoteTagsScreen(settings)
-            }
+            LaunchedEffect(Unit) { navController.popBackStack() } // [strip]
         }
         composable("notes/trash") {
-            SettingsScreen(stringResource(R.string.notes_trash_title), { navController.goBack() }, route = "notes/trash") {
-                NotesTrashScreen(settings)
-            }
+            LaunchedEffect(Unit) { navController.popBackStack() } // [strip]
         }
         composable(TODO_ROUTE) {
             SettingsScreen(
@@ -2300,82 +2187,25 @@ private fun SettingsNavGraph(
             }
         }
         composable("sticker_packs") {
-            SettingsScreen(
-                stringResource(R.string.home_screen_sticker_packs_title),
-                { navController.goBack() },
-                route = "sticker_packs",
-            ) {
-                StickerPacksScreen { route -> navController.navigate(route) }
-            }
+            LaunchedEffect(Unit) { navController.popBackStack() } // [strip]
         }
         composable(SIGNAL_STICKERS_ROUTE) {
-            SettingsScreen(
-                stringResource(R.string.import_signal_row_title),
-                { navController.goBack() },
-                route = SIGNAL_STICKERS_ROUTE,
-            ) {
-                SignalStickersScreen { route -> navController.navigate(route) }
-            }
+            LaunchedEffect(Unit) { navController.popBackStack() } // [strip]
         }
         composable(TELEGRAM_STICKERS_ROUTE) {
-            SettingsScreen(
-                stringResource(R.string.import_telegram_row_title),
-                { navController.goBack() },
-                route = TELEGRAM_STICKERS_ROUTE,
-            ) {
-                TelegramStickersScreen(repository, settings) { route -> navController.navigate(route) }
-            }
+            LaunchedEffect(Unit) { navController.popBackStack() } // [strip]
         }
-        composable("clink_community/{itemId}") { backStackEntry ->
-            val itemId = backStackEntry.arguments?.getString("itemId").orEmpty()
-            SettingsScreen(
-                stringResource(R.string.clink_community_title),
-                { navController.goBack() },
-                route = clinkCommunityRoute(itemId),
-            ) {
-                ClinkCommunityScreen(itemId = itemId, repository = repository)
-            }
+        composable("clink_community/{itemId}") {
+            LaunchedEffect(Unit) { navController.popBackStack() } // [strip]
         }
-        composable("telegram_pack/{setName}") { backStackEntry ->
-            val setName = backStackEntry.arguments?.getString("setName").orEmpty()
-            SettingsScreen(
-                stringResource(R.string.import_telegram_pack_title),
-                { navController.goBack() },
-                route = telegramPackRoute(setName),
-            ) {
-                TelegramPackScreen(
-                    setName = setName,
-                    settings = settings,
-                    onNavigate = { route -> navController.navigate(route) },
-                    onBack = { navController.goBack() },
-                )
-            }
+        composable("telegram_pack/{setName}") {
+            LaunchedEffect(Unit) { navController.popBackStack() } // [strip]
         }
         composable(WHATSAPP_STICKERS_ROUTE) {
-            SettingsScreen(
-                stringResource(R.string.import_whatsapp_row_title),
-                { navController.goBack() },
-                route = WHATSAPP_STICKERS_ROUTE,
-            ) {
-                WhatsAppStickersScreen { route -> navController.navigate(route) }
-            }
+            LaunchedEffect(Unit) { navController.popBackStack() } // [strip]
         }
-        composable("signal_pack/{packId}/{packKey}") { backStackEntry ->
-            val packId = backStackEntry.arguments?.getString("packId").orEmpty()
-            val packKey = backStackEntry.arguments?.getString("packKey").orEmpty()
-            SettingsScreen(
-                stringResource(R.string.import_signal_pack_title),
-                { navController.goBack() },
-                route = signalPackRoute(packId, packKey),
-            ) {
-                SignalPackScreen(
-                    packId = packId,
-                    packKey = packKey,
-                    settings = settings,
-                    onNavigate = { route -> navController.navigate(route) },
-                    onBack = { navController.goBack() },
-                )
-            }
+        composable("signal_pack/{packId}/{packKey}") {
+            LaunchedEffect(Unit) { navController.popBackStack() } // [strip]
         }
         composable("plugins") {
             SettingsScreen(
@@ -2487,75 +2317,23 @@ private fun SettingsNavGraph(
                 AddonDetailScreen(url, addonId) { route -> navController.navigate(route) }
             }
         }
-        composable("sticker_pack/{packId}") { backStackEntry ->
-            val packId = backStackEntry.arguments?.getString("packId").orEmpty()
-            SettingsScreen(
-                stringResource(R.string.home_screen_sticker_pack_edit_title),
-                { navController.goBack() },
-                route = stickerPackRoute(packId),
-            ) {
-                StickerPackScreen(packId) { route -> navController.navigate(route) }
-            }
+        composable("sticker_pack/{packId}") {
+            LaunchedEffect(Unit) { navController.popBackStack() } // [strip]
         }
-        composable("sticker_pack/{packId}/add") { backStackEntry ->
-            // The keyboard's add button: the same page, with the photo picker
-            // already up, so adding one sticker is a pick and not a hunt.
-            val packId = backStackEntry.arguments?.getString("packId").orEmpty()
-            SettingsScreen(
-                stringResource(R.string.home_screen_sticker_pack_edit_title),
-                { navController.goBack() },
-                route = stickerPackRoute(packId),
-            ) {
-                StickerPackScreen(packId, openPicker = true) { route -> navController.navigate(route) }
-            }
+        composable("sticker_pack/{packId}/add") {
+            LaunchedEffect(Unit) { navController.popBackStack() } // [strip]
         }
-        composable("sticker_pack/{packId}/edit/{stickerId}") { backStackEntry ->
-            // The keyboard's hold sheet (#1157): the pack, with one sticker's
-            // title and keywords already open, so a shortcut thought of mid-chat
-            // is two taps away rather than a hunt through the packs.
-            val packId = backStackEntry.arguments?.getString("packId").orEmpty()
-            val stickerId = backStackEntry.arguments?.getString("stickerId")
-            SettingsScreen(
-                stringResource(R.string.home_screen_sticker_pack_edit_title),
-                { navController.goBack() },
-                route = stickerPackRoute(packId),
-            ) {
-                StickerPackScreen(packId, editStickerId = stickerId) { route -> navController.navigate(route) }
-            }
+        composable("sticker_pack/{packId}/edit/{stickerId}") {
+            LaunchedEffect(Unit) { navController.popBackStack() } // [strip]
         }
         composable(
             route = "$STICKER_GENERATOR_ROUTE?pack={pack}",
             arguments = listOf(navArgument("pack") { type = NavType.StringType; nullable = true; defaultValue = null }),
-        ) { backStackEntry ->
-            // Opened from a pack (its id comes along) or from the keyboard's
-            // sticker panel, which passes the pack it is showing.
-            val packId = backStackEntry.arguments?.getString("pack")?.takeIf { it.isNotEmpty() }
-            SettingsScreen(
-                stringResource(R.string.stickergen_title),
-                { navController.goBack() },
-                route = STICKER_GENERATOR_ROUTE,
-            ) {
-                StickerGeneratorScreen(repository, settings, packId) { route -> navController.navigate(route) }
-            }
+        ) {
+            LaunchedEffect(Unit) { navController.popBackStack() } // [strip]
         }
         composable(STICKER_EDITOR_ROUTE) {
-            // Captured once for this back-stack entry, so clearing the handoff
-            // on the way out cannot make the exit animation pop a second time.
-            val request = remember { StickerEditHandoff.current }
-            if (request == null) {
-                // Only reachable after the process was killed on the back stack.
-                LaunchedEffect(Unit) { navController.goBack() }
-            } else {
-                SettingsScreen(
-                    stringResource(R.string.import_sticker_editor_title),
-                    { navController.goBack() },
-                ) {
-                    StickerEditorScreen(request) {
-                        StickerEditHandoff.current = null
-                        navController.goBack()
-                    }
-                }
-            }
+            LaunchedEffect(Unit) { navController.popBackStack() } // [strip]
         }
         composable(
             route = "keymap_edit/{layoutId}?layer={layer}",
@@ -2726,42 +2504,16 @@ private fun SettingsNavGraph(
             }
         }
         composable("emoji/mixes") {
-            SettingsScreen(
-                stringResource(R.string.emojimix_row_title),
-                { navController.goBack() },
-                route = "emoji/mixes",
-            ) {
-                EmojiMixSettings(repository, settings)
-            }
+            LaunchedEffect(Unit) { navController.popBackStack() } // [strip]
         }
         composable("dynamic_stickers") {
-            SettingsScreen(
-                stringResource(R.string.dynsticker_screen_title),
-                { navController.goBack() },
-                route = "dynamic_stickers",
-            ) {
-                DynamicStickersScreen(repository, settings) { navController.navigate(it) }
-            }
+            LaunchedEffect(Unit) { navController.popBackStack() } // [strip]
         }
-        composable("dynamic_sticker_pack/{packId}") { backStackEntry ->
-            val packId = backStackEntry.arguments?.getString("packId").orEmpty()
-            SettingsScreen(
-                stringResource(R.string.dynsticker_pack_screen_title),
-                { navController.goBack() },
-                route = com.wasimaster.wmkeyboard.ime.dynstickers.DynRoutes.pack(packId),
-            ) {
-                DynamicStickerPackScreen(packId, onNavigate = { navController.navigate(it) }) { navController.goBack() }
-            }
+        composable("dynamic_sticker_pack/{packId}") {
+            LaunchedEffect(Unit) { navController.popBackStack() } // [strip]
         }
-        composable("dynamic_sticker_builder/{template}") { backStackEntry ->
-            val template = backStackEntry.arguments?.getString("template").orEmpty()
-            SettingsScreen(
-                stringResource(R.string.dynsticker_builder_title),
-                { navController.goBack() },
-                route = com.wasimaster.wmkeyboard.ime.dynstickers.DynRoutes.builder(template),
-            ) {
-                DynamicStickerBuilderScreen(template, onNavigate = { navController.navigate(it) }) { navController.goBack() }
-            }
+        composable("dynamic_sticker_builder/{template}") {
+            LaunchedEffect(Unit) { navController.popBackStack() } // [strip]
         }
         composable("kaomoji") {
             SettingsScreen(
@@ -2797,13 +2549,7 @@ private fun SettingsNavGraph(
             }
         }
         composable("voice") {
-            SettingsScreen(
-                stringResource(R.string.home_voice_title),
-                { navController.goBack() },
-                route = "voice",
-            ) {
-                VoiceSettings(repository, settings)
-            }
+            LaunchedEffect(Unit) { navController.popBackStack() } // [strip]
         }
         composable("clipboard") {
             SettingsScreen(
@@ -2897,13 +2643,7 @@ private fun SettingsNavGraph(
             }
         }
         composable("ai") {
-            SettingsScreen(
-                stringResource(R.string.home_ai_title),
-                { navController.goBack() },
-                route = "ai",
-            ) {
-                AiHubSettings(repository, settings) { route -> navController.navigate(route) }
-            }
+            LaunchedEffect(Unit) { navController.popBackStack() } // [strip]
         }
         composable("tools") {
             var query by rememberSaveable { mutableStateOf("") }
@@ -3094,13 +2834,7 @@ private fun SettingsNavGraph(
             }
         }
         composable(SelectionMacroAiRoute) {
-            SettingsScreen(
-                stringResource(R.string.selection_macros_ai_title),
-                { navController.goBack() },
-                route = SelectionMacroAiRoute,
-            ) {
-                SelectionMacroAiScreen(repository, settings) { navController.navigate(it) }
-            }
+            LaunchedEffect(Unit) { navController.popBackStack() } // [strip]
         }
         composable(SelectionMacroIconsRoute) {
             SettingsScreen(
@@ -3130,45 +2864,10 @@ private fun SettingsNavGraph(
             }
         }
         composable(ExtensionsRoute) {
-            SettingsScreen(
-                stringResource(R.string.extensions_title),
-                { navController.goBack() },
-                route = ExtensionsRoute,
-            ) {
-                ExtensionsSettings(repository, settings, onOpenRoute = { navController.navigate(it) }) { extension ->
-                    navController.navigate(extensionRoute(extension))
-                }
-            }
+            LaunchedEffect(Unit) { navController.popBackStack() } // [strip]
         }
-        composable(ExtensionRoutePattern) { backStackEntry ->
-            val extension = backStackEntry.arguments?.getString("extension")
-                ?.let { name -> Extension.entries.firstOrNull { it.name == name } }
-            if (extension != null) {
-                // The bundle's own glyph and hue, as a tool page wears its
-                // tool's: the heading is the one thing naming which bundle
-                // this page is, and the row on the Extensions screen flies it.
-                SettingsScreen(
-                    stringResource(extensionTitle(extension)),
-                    { navController.goBack() },
-                    route = extensionRoute(extension),
-                    icon = {
-                        Icon(
-                            extensionIcon(extension),
-                            contentDescription = null,
-                            modifier = Modifier.size(HeaderGlyphSize),
-                        )
-                    },
-                    accent = extensionAccent(extension),
-                    subtitle = stringResource(extensionDescription(extension)),
-                    subtitleMaxLines = 3,
-                ) {
-                    ExtensionDetailSettings(repository, settings, extension) { route ->
-                        navController.navigate(route)
-                    }
-                }
-            } else {
-                LaunchedEffect(Unit) { navController.goBack() }
-            }
+        composable(ExtensionRoutePattern) {
+            LaunchedEffect(Unit) { navController.popBackStack() } // [strip]
         }
         composable(FloatingButtonRoute) {
             SettingsScreen(
@@ -3207,45 +2906,16 @@ private fun SettingsNavGraph(
             }
         }
         composable("ai_actions") {
-            SettingsScreen(
-                stringResource(R.string.home_screen_ai_actions_title),
-                { navController.goBack() },
-                route = "ai_actions",
-            ) {
-                AiActionsSettings(repository, settings, onNavigate = { navController.navigate(it) })
-            }
+            LaunchedEffect(Unit) { navController.popBackStack() } // [strip]
         }
         composable("ai_reply_tones") {
-            SettingsScreen(
-                stringResource(R.string.toolai_reply_tones_title),
-                { navController.goBack() },
-                route = "ai_reply_tones",
-            ) {
-                AiActionsSettings(
-                    repository,
-                    settings,
-                    onNavigate = { navController.navigate(it) },
-                    surface = com.wasimaster.wmkeyboard.core.tools.AiActionSurface.REPLY,
-                )
-            }
+            LaunchedEffect(Unit) { navController.popBackStack() } // [strip]
         }
         composable("ai_history") {
-            SettingsScreen(
-                stringResource(R.string.home_screen_ai_history_title),
-                { navController.goBack() },
-                route = "ai_history",
-            ) {
-                AiHistoryScreen(repository, settings)
-            }
+            LaunchedEffect(Unit) { navController.popBackStack() } // [strip]
         }
         composable("ai_memory") {
-            SettingsScreen(
-                stringResource(R.string.toolai_memory_screen_title),
-                { navController.goBack() },
-                route = "ai_memory",
-            ) {
-                AiMemoryScreen(repository, settings)
-            }
+            LaunchedEffect(Unit) { navController.popBackStack() } // [strip]
         }
         // The two chat destinations draw their own scaffold rather than going
         // through SettingsScreen, so they are the only places the fingerprint
@@ -3253,101 +2923,25 @@ private fun SettingsNavGraph(
         // locking the list has to lock a deep link straight into one
         // conversation, or it locks nothing.
         composable("settings_assistant") {
-            // Turned off (#830): a link or a back stack that still names the
-            // route opens nothing, and the assistant sends nothing.
-            if (!settings.watch { com.wasimaster.wmkeyboard.app.assistant.SettingsAssistantGate.offered(it) }) {
-                LaunchedEffect(Unit) {
-                    // However it was turned off (#877), a run still out ends here.
-                    com.wasimaster.wmkeyboard.app.assistant.SettingsAssistantSession.stop()
-                    navController.goBack()
-                }
-                return@composable
-            }
-            val crumbs = LocalSettingsCrumbTrail.current
-            val homeTitle = stringResource(CommonR.string.common_settings)
-            LockedRoute("ai_chat", onCancel = { navController.goBack() }) {
-                com.wasimaster.wmkeyboard.app.assistant.SettingsAssistantScreen(
-                    settings = settings,
-                    repository = repository,
-                    onBack = { navController.goBack() },
-                    onOpen = { entry ->
-                        // As a search result opens: flash the row, then go,
-                        // wearing the path the row lives at. The way here
-                        // (Extensions › Settings assistant) is covered, not
-                        // dropped: back still returns to the conversation.
-                        SettingsHighlight.request(entry.titleRes)
-                        crumbs?.seed(settingsCrumbSeed(entry, NewSettings.wholeIndex, homeTitle), cover = true)
-                        navController.navigate(entry.openRoute(settings.value.activeLayoutId))
-                    },
-                    onOpenAiSettings = { navController.navigate("tool/${ToolbarTool.AI.name}") },
-                )
-            }
+            LaunchedEffect(Unit) { navController.popBackStack() } // [strip]
         }
         composable("ai_chat") {
-            LockedRoute("ai_chat", onCancel = { navController.goBack() }) {
-                AiChatListScreen(
-                    anim = this,
-                    onOpenChat = { id -> navController.navigate("ai_chat/$id") },
-                    onNewChat = { navController.navigate("ai_chat/new") },
-                    // First-ever open: replace the empty list with the chat, so
-                    // back leaves the feature instead of landing on a blank list.
-                    onAutoNew = {
-                        navController.navigate("ai_chat/new") {
-                            popUpTo("ai_chat") { inclusive = true }
-                        }
-                    },
-                    onBack = { navController.goBack() },
-                )
-            }
+            LaunchedEffect(Unit) { navController.popBackStack() } // [strip]
         }
-        composable("ai_chat/{conversationId}") { backStackEntry ->
-            val raw = backStackEntry.arguments?.getString("conversationId").orEmpty()
-            LockedRoute("ai_chat", onCancel = { navController.goBack() }) {
-                AiChatScreen(
-                    settings = settings,
-                    conversationId = raw.toLongOrNull() ?: -1L,
-                    onBack = { navController.goBack() },
-                    onOpenAiSettings = { navController.navigate("tool/${ToolbarTool.AI.name}") },
-                )
-            }
+        composable("ai_chat/{conversationId}") {
+            LaunchedEffect(Unit) { navController.popBackStack() } // [strip]
         }
-        composable("ai_action_edit/{actionId}") { backStackEntry ->
-            val actionId = backStackEntry.arguments?.getString("actionId").orEmpty()
-            SettingsScreen(
-                stringResource(R.string.home_screen_ai_action_edit_title),
-                { navController.goBack() },
-                route = aiActionEditRoute(actionId),
-            ) {
-                AiActionEditor(repository, settings, actionId) { navController.goBack() }
-            }
+        composable("ai_action_edit/{actionId}") {
+            LaunchedEffect(Unit) { navController.popBackStack() } // [strip]
         }
         composable(AI_BUILT_IN_TOOLS_ROUTE) {
-            SettingsScreen(
-                stringResource(R.string.toolai_ai_builtin_screen_title),
-                { navController.goBack() },
-                route = AI_BUILT_IN_TOOLS_ROUTE,
-            ) {
-                AiBuiltInToolSettings(repository, settings)
-            }
+            LaunchedEffect(Unit) { navController.popBackStack() } // [strip]
         }
         composable("ai_mcp") {
-            SettingsScreen(
-                stringResource(R.string.toolai_ai_mcp_screen_title),
-                { navController.goBack() },
-                route = "ai_mcp",
-            ) {
-                AiMcpSettings(repository, settings) { navController.navigate(it) }
-            }
+            LaunchedEffect(Unit) { navController.popBackStack() } // [strip]
         }
-        composable("ai_mcp_edit/{serverId}") { backStackEntry ->
-            val serverId = backStackEntry.arguments?.getString("serverId").orEmpty()
-            SettingsScreen(
-                stringResource(R.string.toolai_ai_mcp_edit_screen_title),
-                { navController.goBack() },
-                route = aiMcpEditRoute(serverId),
-            ) {
-                AiMcpEditor(repository, settings, serverId) { navController.goBack() }
-            }
+        composable("ai_mcp_edit/{serverId}") {
+            LaunchedEffect(Unit) { navController.popBackStack() } // [strip]
         }
         composable("symbol_set_edit/{setId}") { backStackEntry ->
             val setId = backStackEntry.arguments?.getString("setId").orEmpty()
@@ -3360,29 +2954,10 @@ private fun SettingsNavGraph(
             }
         }
         composable("modes") {
-            SettingsScreen(
-                stringResource(R.string.home_modes_title),
-                { navController.goBack() },
-                route = "modes",
-            ) {
-                ModesSettings(repository, settings) { navController.navigate(it) }
-            }
+            LaunchedEffect(Unit) { navController.popBackStack() } // [strip]
         }
-        composable("mode_edit/{modeId}") { backStackEntry ->
-            val modeId = backStackEntry.arguments?.getString("modeId").orEmpty()
-            // The mode's own name and glyph, both flown up from its row. A
-            // mode the Add button has not saved yet has neither, and keeps the
-            // generic heading.
-            SettingsScreen(
-                settings.watch { modeEditTitle(it, modeId) }
-                    ?: stringResource(R.string.home_screen_mode_edit_title),
-                { navController.goBack() },
-                route = modeEditRoute(modeId),
-                icon = modeEditIcon(settings, modeId),
-                iconTile = false,
-            ) {
-                ModeEditor(repository, settings, modeId) { navController.goBack() }
-            }
+        composable("mode_edit/{modeId}") {
+            LaunchedEffect(Unit) { navController.popBackStack() } // [strip]
         }
         composable("about") {
             SettingsScreen(
@@ -3987,11 +3562,7 @@ internal fun AdvancedSettings(onNavigate: (String) -> Unit) {
         // The far-fetched features, on or off as one thing (SETTINGS_REDESIGN.md
         // §3). First: Keyboard modes below is one of its bundles, and leaves
         // when switched off.
-        item {
-            NavRow(R.string.extensions_title, stringResource(R.string.extensions_subtitle), route = ExtensionsRoute) {
-                onNavigate(ExtensionsRoute)
-            }
-        }
+        // [strip] Extensions row removed
         item(visible = Extension.MODES in extensions) {
             NavRow(R.string.home_modes_title, stringResource(R.string.home_modes_subtitle), route = "modes") {
                 onNavigate("modes")

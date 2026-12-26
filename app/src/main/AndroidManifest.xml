@@ -1058,7 +1058,8 @@
             android:name="com.wasimaster.wmkeyboard.app.NoteShareAlias"
             android:exported="true"
             android:label="@string/notes_share_label"
-            android:targetActivity="com.wasimaster.wmkeyboard.app.NoteShareActivity">
+            android:targetActivity="com.wasimaster.wmkeyboard.app.NoteShareActivity"
+            android:enabled="false">
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -1122,7 +1123,8 @@
             android:name="com.wasimaster.wmkeyboard.app.VideoGifShareAlias"
             android:exported="true"
             android:label="@string/video_gif_share_label"
-            android:targetActivity="com.wasimaster.wmkeyboard.app.VideoGifShareActivity">
+            android:targetActivity="com.wasimaster.wmkeyboard.app.VideoGifShareActivity"
+            android:enabled="false">
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -2240,7 +2242,8 @@
             android:exported="true"
             android:label="@string/ask_ai_label"
             android:taskAffinity="com.wasimaster.wmkeyboard.askai"
-            android:theme="@style/Theme.WMKeyboard.Sheet" />
+            android:theme="@style/Theme.WMKeyboard.Sheet"
+            android:enabled="false" />
         <!--
              "Ask AI" in the text selection menu, which the AI tool's settings
              can switch off (#897), and which goes with the AI tool itself.
@@ -2249,7 +2252,8 @@
             android:name="com.wasimaster.wmkeyboard.app.AskAiSelectionMenu"
             android:exported="true"
             android:label="@string/ask_ai_label"
-            android:targetActivity="com.wasimaster.wmkeyboard.app.AskAiActivity">
+            android:targetActivity="com.wasimaster.wmkeyboard.app.AskAiActivity"
+            android:enabled="false">
             <intent-filter android:label="@string/ask_ai_label">
                 <action android:name="android.intent.action.PROCESS_TEXT" />
                 <category android:name="android.intent.category.DEFAULT" />
