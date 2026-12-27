@@ -1,21 +1,52 @@
-# 放到 .github/workflows/build-fdroid-arm64.yml
-# 只编译 F-Droid / arm64-v8a / 中英文（intl）版本。
+# 放到 .github/workflows/release-fdroid-arm64.yml
+# 手动运行: 编译 F-Droid / arm64-v8a 版本, 签名后发布到 GitHub Releases。
 # 需要的仓库 Secrets:
 #   KEYSTORE_BASE64, RELEASE_STORE_PASSWORD, RELEASE_KEY_ALIAS, RELEASE_KEY_PASSWORD
-name: Build F-Droid arm64
+name: Release F-Droid arm64
 
 on:
   workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag（留空则用 v版本号-arm64-运行序号）'
+        required: false
+        type: string
+      prerelease:
+        description: '标记为预发布'
+        required: false
+        type: boolean
+        default: false
 
 permissions:
-  contents: read
+  contents: write
+
+concurrency:
+  group: release-fdroid-arm64
+  cancel-in-progress: false
 
 jobs:
-  build:
+  release:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
+
+      - name: Pick tag
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          VERSION=$(sed -n 's/^wmkb\.versionName=//p' gradle.properties | tr -d '[:space:]')
+          if [ -z "$VERSION" ]; then
+            echo "::error::wmkb.versionName not found in gradle.properties"
+            exit 1
+          fi
+          TAG="${INPUT_TAG:-v$VERSION-arm64-$GITHUB_RUN_NUMBER}"
+          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" > /dev/null; then
+            echo "::error::Tag $TAG already exists"
+            exit 1
+          fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
 
       - uses: actions/setup-java@v6
         with:
@@ -48,17 +79,30 @@ jobs:
             -Pwmkb.enableGms=false \
             -Pwmkb.enablePlayStore=false \
             -Pwmkb.enableNpu=false \
-            --continue
+            --stacktrace
 
-      - uses: actions/upload-artifact@v7
-        with:
-          name: wmkeyboard-fdroid-arm64
-          path: app/build/outputs/apk/**/release/*.apk
-          if-no-files-found: error
-      
-      - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: "v1.${{ github.run_number }}"
-          name: "WM-Keyboard ${{ github.run_number }}"
-          files: app/build/outputs/apk/**/release/*.apk
+      - name: Verify and package APK
+        run: |
+          mapfile -t APKS < <(find app/build/outputs/apk -path '*release*' -name '*.apk' ! -name '*unsigned*')
+          if [ "${#APKS[@]}" -ne 1 ]; then
+            echo "::error::Expected exactly one signed APK, found ${#APKS[@]}"
+            find app/build/outputs/apk -name '*.apk'
+            exit 1
+          fi
+          mkdir -p dist
+          cp "${APKS[0]}" "dist/WMKeyboard-$VERSION-fdroid-arm64.apk"
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
+          "$APKSIGNER" verify --print-certs dist/*.apk
+          (cd dist && sha256sum ./*.apk > SHA256SUMS)
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRERELEASE: ${{ inputs.prerelease }}
+        run: |
+          if [ "$PRERELEASE" = "true" ]; then KIND=--prerelease; else KIND=--latest; fi
+          gh release create "$TAG" dist/* \
+            --target "$GITHUB_SHA" \
+            --title "WMKeyboard $TAG" \
+            --notes "F-Droid build, arm64-v8a, English and Chinese, built from commit $GITHUB_SHA." \
+            "$KIND"
