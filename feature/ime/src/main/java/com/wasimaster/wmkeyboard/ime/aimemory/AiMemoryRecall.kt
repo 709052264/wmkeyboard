@@ -103,14 +103,6 @@ object AiMemoryRecall {
         return block + if (brief) AiMemoryText.CHAT_RULES_BRIEF else AiMemoryText.CHAT_RULES
     }
 
-    /**
-     * Deletes the meaning index of the memories: after the user deleted them
-     * all, so no vector of a deleted fact stays on the phone.
-     */
-    fun dropIndex(context: Context) {
-        synchronized(indexLock) { runCatching { MeaningSearch.indexFile(context, MeaningSpace.MEMORIES).delete() } }
-    }
-
     private fun meaningReady(context: Context, settings: KeyboardSettings): Boolean =
         settings.semanticSearch.enabled && SemanticModels.SUPPORTED && Embeddings.available(context)
 

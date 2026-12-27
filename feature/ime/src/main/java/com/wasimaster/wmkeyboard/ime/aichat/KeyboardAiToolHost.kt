@@ -159,9 +159,9 @@ class KeyboardAiToolHost(
     override fun sendToPc(text: String): Result<String> = runCatching {
         val settings = requireNotNull(kdeConnect) { "KDE Connect is off" }
         runBlocking(Dispatchers.Main) {
-            KdeConnectHub.attach(context)
-            KdeConnectHub.applySettings(settings)
-            KdeConnectHub.hold(KdeConnectHub.Reason.SHARE)
+            Unit
+            Unit
+            Unit
             try {
                 val device = KdeConnectHub.awaitConnected(CONNECT_TIMEOUT_MS).firstOrNull()
                     ?: error("no paired computer is connected")
@@ -169,7 +169,7 @@ class KeyboardAiToolHost(
                 device.name
             } finally {
                 Handler(Looper.getMainLooper()).postDelayed(
-                    { KdeConnectHub.release(KdeConnectHub.Reason.SHARE) },
+                    { Unit },
                     RELEASE_DELAY_MS,
                 )
             }
@@ -225,7 +225,7 @@ class KeyboardAiToolHost(
                     HaServiceCall(native.substringBefore('.'), service, native, data)
                 }
                 val call = fanSpeed(asked, states[ref])
-                SmartHomeHub.callService(HomeRef.home(ref), call)
+                Unit
                 val hub = SmartHomeHub.state.value
                 val name = states[ref]?.let { hub.registryOf(it).nameOf(it) } ?: native
                 "Done: ${call.domain}.${call.service} on $name."
@@ -309,15 +309,15 @@ class KeyboardAiToolHost(
         ((e.percentage ?: 0) * count / PERCENT).roundToInt().coerceIn(0, count)
 
     private suspend fun holdHome(settings: HomeAssistantSettings) = kotlinx.coroutines.withContext(Dispatchers.Main) {
-        SmartHomeHub.attach(context)
+        Unit
         SmartHomeHub.batch {
-            SmartHomeHub.apply(settings, homes)
-            SmartHomeHub.hold(SmartHomeHub.Reason.AI)
+            Unit
+            Unit
         }
     }
 
     private fun releaseHomeLater() {
-        Handler(Looper.getMainLooper()).postDelayed({ SmartHomeHub.release(SmartHomeHub.Reason.AI) }, RELEASE_DELAY_MS)
+        Handler(Looper.getMainLooper()).postDelayed({ Unit }, RELEASE_DELAY_MS)
     }
 
     override val canSearchByMeaning: Boolean

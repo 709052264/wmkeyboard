@@ -154,9 +154,6 @@ data class WhisperModel(
     /** Total download/footprint — used for the space preflight and progress fallback. */
     val sizeBytes: Long get() = modelBytes + vocabBytes
 
-    @get:StringRes
-    val sizeLabelRes: Int get() = size.labelRes
-
     /** False only for the graphs locked to one language (distilled and `.en`). */
     val multilingual: Boolean get() = langCodes.size != 1
 
@@ -179,21 +176,6 @@ data class WhisperModel(
         if (code !in langCodes) return null
         return WhisperLanguages.tokenFor(code)
     }
-
-    /**
-     * The language name when this model handles exactly one language, else null.
-     * The UI shows this in place of the [languageCount] plural. Language names
-     * are proper nouns, so this one is not translated.
-     */
-    val singleLanguageName: String?
-        get() = langCodes.singleOrNull()?.let { WhisperLanguages.label(it) }
-
-    /**
-     * How many languages this model transcribes. Feeds the
-     * `core_voice_model_language_count` plural, which the UI shows whenever
-     * [singleLanguageName] is null.
-     */
-    val languageCount: Int get() = if (langCodes.isEmpty()) ALL_LANGUAGES else langCodes.size
 
     companion object {
         /** Every language Whisper knows. An auto-detecting graph covers them all. */
@@ -252,9 +234,6 @@ object WhisperCatalog {
      * built from it. Where it is false the catalog is exactly the LiteRT one.
      */
     val cppAvailable: Boolean = WhisperCpp.shipped
-
-    /** The id of the model pointed at first: the whisper.cpp Small where it runs. */
-    val defaultId: String get() = if (cppAvailable) "cpp-small" else "small-multi"
 
     /** whisper.cpp's own model repo (MIT), at the commit the hashes below were read from. */
     private const val REPO_GGML = "ggerganov/whisper.cpp"
@@ -729,10 +708,6 @@ object WhisperCatalog {
         )
     }
 
-    /** Every language at least one single-language graph exists for. */
-    val singleLanguageCodes: Set<String> =
-        builtIn.mapNotNullTo(mutableSetOf()) { it.fixedLang }
-
     private class Single(
         val id: String,
         val size: WhisperSize,
@@ -774,37 +749,9 @@ object WhisperCatalog {
 
     fun byId(id: String): WhisperModel? = models.firstOrNull { it.id == id }
 
-    /**
-     * The catalog as it should be offered to someone whose enabled languages are
-     * [codes]: every multi-language graph, plus the single-language graphs for
-     * languages they actually type in. Showing a German-only model to someone who
-     * has never enabled German is noise — and downloading one would be a wasted
-     * 78 MB, since nothing would ever route dictation to it.
-     */
-    fun visibleFor(codes: Set<String>): List<WhisperModel> =
-        models.filter { model -> model.fixedLang?.let { it in codes } ?: true }
-
     /** The single-language graphs for one language, smallest first. */
     fun singleLanguageFor(code: String): List<WhisperModel> =
         models.filter { it.fixedLang == code }.sortedBy { it.sizeBytes }
-
-    /**
-     * True when no model in the catalog can be *told* to transcribe [code]: there
-     * is no graph built for it alone, and no grouped graph lists it. Every option
-     * left has to work out the language from the clip itself.
-     *
-     * This matters because auto-detection is the one Whisper step that fails
-     * silently and completely. A language it confuses with a better-represented
-     * neighbour — Bangla read as Hindi is the standard example — comes back as
-     * fluent text in the wrong language, with no error anywhere. The graphs are
-     * published conversions and the language list is compiled into each one (a
-     * branch per language token), so this is not something the keyboard can fix
-     * by asking differently; all it can do is say so, point at the models whose
-     * detection is best, and repair the script afterwards where the two
-     * languages happen to be script-convertible ([WhisperScript]).
-     */
-    fun autoDetectOnly(code: String): Boolean =
-        models.none { it.fixedLang == code || (it.selectableLang && it.covers(code)) }
 
     /**
      * Ranks [candidates] by how well each transcribes [code], best first. Used
@@ -826,75 +773,6 @@ object WhisperCatalog {
                 }
             }.thenBy { !it.ggml }.thenByDescending { it.sizeBytes },
         )
-
-    /**
-     * The models worth suggesting for an enabled-language set, best first: the
-     * grouped or single-language graphs that actually cover those languages,
-     * falling back to the all-languages default. Capped at [limit] so the
-     * settings screen stays a shortlist rather than a second full catalog.
-     */
-    fun recommendedFor(codes: Set<String>, limit: Int = 4): List<WhisperModel> {
-        val default = byId(defaultId)
-        if (codes.isEmpty()) return listOfNotNull(default)
-        // whisper.cpp takes any language by name, so the shortlist is about
-        // size alone: the default, the quicker one, English's own where
-        // English is typed, and the most accurate one a phone can hold.
-        if (cppAvailable) {
-            val picks = LinkedHashSet<WhisperModel>()
-            default?.let { picks += it }
-            // A language with a model trained for it alone gets the smallest
-            // of those. Not the Hinglish one: Hindi's own speakers mostly
-            // write Devanagari, which it never does.
-            for (code in codes) {
-                models.filter { it.ggml && it.fixedLang == code && it.decodeAs == code }
-                    .minByOrNull { it.sizeBytes }
-                    ?.let { picks += it }
-            }
-            byId("cpp-base")?.let { picks += it }
-            if ("en" in codes) byId("cpp-base-en")?.let { picks += it }
-            byId("cpp-turbo")?.let { picks += it }
-            return picks.take(limit)
-        }
-        val picks = LinkedHashSet<WhisperModel>()
-        // The one we point at first, then the smallest download, so a shortlist
-        // spans the accuracy/size trade-off instead of listing near-clones.
-        val bestFirst = compareBy<WhisperModel>({ it.tier != WhisperTier.RECOMMENDED }, { it.sizeBytes })
-
-        // A grouped graph that covers everything the user types is the standout
-        // pick: one download, and the language forced per phrase. Among those that
-        // fit, the widest one goes first — it is the one that still fits after the
-        // user enables another language — and only then the smallest download.
-        models.filter { it.selectableLang && it.coverageOf(codes) == codes.size }
-            .sortedWith(compareByDescending<WhisperModel> { it.langCodes.size }.thenBy { it.sizeBytes })
-            .firstOrNull()
-            ?.let { picks += it }
-
-        // Then the single-language graphs, one per language, so a one-language
-        // user is pointed straight at their own model.
-        for (code in codes) {
-            models.filter { it.fixedLang == code }.minWithOrNull(bestFirst)?.let { picks += it }
-        }
-
-        // Always leave an all-languages escape hatch — the only thing that
-        // covers a language with no dedicated graph.
-        default?.let { picks += it }
-
-        // A language nothing can be told about rides entirely on how well the
-        // model detects it, so the best detector in the catalog belongs on the
-        // shortlist even at its size. Nothing else on this screen would lead
-        // someone there, and for those languages it is the difference between
-        // usable dictation and fluent text in the wrong language.
-        if (codes.any { autoDetectOnly(it) }) {
-            byId("turbo-multi")?.let { picks += it }
-        }
-
-        // Partial grouped coverage is still useful when nothing above fit well.
-        models.filter { it.selectableLang && it.coverageOf(codes) > 0 }
-            .sortedByDescending { it.coverageOf(codes) }
-            .forEach { picks += it }
-
-        return picks.take(limit)
-    }
 
     fun downloadUrl(repo: String, fileName: String, revision: String = "main"): String =
         "https://huggingface.co/$repo/resolve/$revision/$fileName"

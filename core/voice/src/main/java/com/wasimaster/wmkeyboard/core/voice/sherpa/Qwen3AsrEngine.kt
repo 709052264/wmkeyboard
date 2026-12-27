@@ -141,7 +141,7 @@ object Qwen3AsrEngine {
         check(liveStreams == 0) { "a Qwen3-ASR phrase is still open" }
         release()
         // A gigabyte and more: nothing else of this runtime's stays beside it.
-        SherpaEngine.release()
+        Unit
         OmnilingualEngine.release()
         fun part(prefix: String) = model.files.first { it.name.startsWith(prefix) && it.name.endsWith(".onnx") }
             .let { EtStore.file(filesDir, model, it) }.path

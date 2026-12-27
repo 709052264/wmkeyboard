@@ -347,7 +347,7 @@ internal fun ProviderOwnSettings(
         ProviderTypes.SYSTEM_RECOGNIZER.id -> SystemRecognizerSettings(repository, settings)
         ProviderTypes.WHISPER.id -> if (isWhisperEnabled()) {
             WhisperOfflineSettings(repository, settings)
-            WhisperModelManager(repository, settings)
+            Unit
         }
         ProviderTypes.WHISTLE.id -> if (WhistleEngine.shipped) WhistleModelManager(settings)
         ProviderTypes.ASR4ALL.id, ProviderTypes.PARAKEET.id, ProviderTypes.MOONSHINE.id,
@@ -361,11 +361,11 @@ internal fun ProviderOwnSettings(
             // Parakeet Ultra past 50 seconds, cut at its own pauses (#1173).
             if (it == EtEngine.PARAKEET) ParakeetUltraHeadGroup(settings)
             // Where the engine's phrase ends, next to the engine (#1174).
-            if (it.live) VoicePhraseEndGroup(repository, settings)
+            if (it.live) Unit
         }
         ProviderTypes.TRANSCRIPTION_SERVER.id -> VoiceServerSettings(repository, settings)
         // ---- Translate: the model lists that sat above the list, and DeepL's own use besides translating.
-        ProviderTypes.ML_KIT.id -> if (OnDeviceTranslator.offered) TranslateModelManager(settings)
+        ProviderTypes.ML_KIT.id -> if (OnDeviceTranslator.offered) Unit
         ProviderTypes.BERGAMOT.id -> if (BergamotTranslator.available) BergamotModelManager(settings)
         ProviderTypes.NLLB.id -> if (NllbTranslator.available) NllbModelManager(settings)
         ProviderTypes.DEEPL.id -> DeepLWriteSettingsGroup(repository, settings)
@@ -396,13 +396,13 @@ internal fun ProviderOwnSettings(
         // ---- The speed test: a LibreSpeed row picks its server from the public list.
         ProviderTypes.LIBRESPEED.id -> LibreSpeedServerSettings(repository, settings, row)
         // ---- AI: the model on the phone, and the headers a service is sent with (#648).
-        ProviderTypes.ON_DEVICE_AI.id -> LocalLlmModelManager(repository, settings)
+        ProviderTypes.ON_DEVICE_AI.id -> Unit
         ProviderTypes.BRAVE_ANSWERS.id -> {
             BraveResearchGroup(repository, settings)
-            AiProviderHeadersGroup(repository, settings, AiProvider.BRAVE)
+            Unit
         }
         else -> if (tool == ProviderTool.AI) {
-            AiProviders.of(type.id)?.takeIf { it != AiProvider.ON_DEVICE }?.let { AiProviderHeadersGroup(repository, settings, it) }
+            AiProviders.of(type.id)?.takeIf { it != AiProvider.ON_DEVICE }?.let { Unit }
         }
     }
 }

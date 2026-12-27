@@ -88,7 +88,7 @@ internal class PeerHub(
     }
 
     fun refresh() {
-        localSend?.refresh()
+        Unit
     }
 
     @Synchronized

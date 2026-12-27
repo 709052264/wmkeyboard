@@ -187,47 +187,7 @@ object GeminiTranscribe {
     private fun source(request: Request): String =
         if (!request.smart) "" else request.sourceText.trim().takeIf { it.length <= MAX_SOURCE_CHARS }.orEmpty()
 
-    /**
-     * Whether [after], the model's answer to a phrase sent with [before] as
-     * its source, reads as the whole text again rather than only the new
-     * words. The API answers with the whole text; this is the guard that
-     * keeps an answer of the other kind from replacing what was dictated
-     * before it: the answer has to start with the text's first word, or be
-     * at least half as long.
-     */
-    fun rewritesWhole(before: String, after: String): Boolean {
-        val old = before.trim()
-        val new = after.trim()
-        if (old.isEmpty()) return false
-        if (new.length * 2 >= old.length) return true
-        val first = old.substringBefore(' ').trimEnd { !it.isLetterOrDigit() }
-        return first.isNotEmpty() && new.startsWith(first, ignoreCase = true)
-    }
-
-    /**
-     * What [after] says beyond [before]: the words that follow [before], or
-     * follow its last few words where the start of it was edited. For a text
-     * that was typed over while the phrase was out, so only the new words go
-     * in. The whole of [after] when nothing of [before] can be found in it.
-     */
-    fun addedPart(before: String, after: String): String {
-        val old = before.trim()
-        val new = after.trim()
-        if (old.isEmpty()) return new
-        if (new.startsWith(old)) return new.substring(old.length).trim()
-        val words = old.split(WHITESPACE).filter { it.isNotEmpty() }
-        for (size in minOf(TAIL_WORDS, words.size) downTo 1) {
-            val tail = words.takeLast(size).joinToString(" ")
-            val at = new.lastIndexOf(tail)
-            if (at >= 0) return new.substring(at + tail.length).trim()
-        }
-        return new
-    }
-
     private val WHITESPACE = Regex("\\s+")
-
-    /** The most of the text's last words [addedPart] looks for. */
-    private const val TAIL_WORDS = 12
 
     // ---- the Live API ----
 

@@ -18,15 +18,3 @@ object OnyxInkLifecycle {
     fun pulseForExternalUpdate() = Unit
 }
 
-@Composable
-@Suppress("UNUSED_PARAMETER", "LongParameterList")
-internal fun OnyxInkCanvas(
-    modifier: Modifier,
-    style: OnyxPenStyle,
-    chrome: OnyxChromeRegions,
-    handwriting: HandwritingUi,
-    inputState: OnyxInputState,
-    onStrokeStart: () -> Unit,
-    onStrokeCancel: () -> Unit,
-    onStroke: (HwStroke, IntSize) -> Unit,
-) = Unit

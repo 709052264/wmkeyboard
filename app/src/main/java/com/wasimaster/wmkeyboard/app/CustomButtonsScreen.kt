@@ -673,7 +673,7 @@ private fun PluginTilePicker(taken: Set<String>, onDismiss: () -> Unit, onPick: 
             key = plugin.id,
             title = plugin.displayName,
             subtitle = plugin.displayDescription.takeIf { it.isNotBlank() },
-            leading = { PluginIcon(plugin, tint = plugin.toolColor ?: androidx.compose.material3.LocalContentColor.current) },
+            leading = { Unit },
             onPick = { onPick(plugin.id) },
         )
     }

@@ -26,8 +26,6 @@ class CountryHolidays(
     val language: String,
     val days: Map<EventDate, List<Holiday>>,
 ) {
-    /** The last year with a public holiday in it; a few countries are only known a year ahead. */
-    val lastYear: Int = days.entries.filter { (_, list) -> list.any { it.public } }.maxOfOrNull { it.key.year } ?: 0
 }
 
 /**

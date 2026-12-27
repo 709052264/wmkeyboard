@@ -145,13 +145,6 @@ class EmojiMixController(
         }
     }
 
-    /** A mix offered on the strip or the panel's row was picked: fetch and send it. */
-    fun sendOffered(item: GifItem) {
-        val (left, right) = pairOf(item) ?: return
-        val mix = mixer.mix(left, right) ?: return
-        send(mix)
-    }
-
     // ---- the panel ----
 
     /** The Mixes panel opened: start from [left], or from the emoji last used. */
@@ -455,12 +448,6 @@ class EmojiMixController(
         source = GifSource.LOCAL,
         title = left + right,
     )
-
-    /** The two emoji an offered item is the mix of, from its title. */
-    private fun pairOf(item: GifItem): Pair<String, String>? {
-        val tail = MixSeq.trailingEmoji(item.title, 2)
-        return if (tail.size == 2) tail[0] to tail[1] else null
-    }
 
     private companion object {
         const val OFFER_LIMIT = 40

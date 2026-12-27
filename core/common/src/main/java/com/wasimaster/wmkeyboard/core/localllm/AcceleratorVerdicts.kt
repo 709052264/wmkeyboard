@@ -115,18 +115,6 @@ class AcceleratorVerdicts(
         }
 
         /**
-         * The keys stored in [failedFileName], for a settings screen that says
-         * whether a model failed on its accelerator. Reads the file only: the
-         * attempt file belongs to the process running the model, which may be
-         * in the middle of one.
-         */
-        fun storedFailures(context: Context, failedFileName: String): Set<String> =
-            runCatching { File(context.noBackupFilesDir, failedFileName).readLines() }.getOrNull()
-                ?.filter { it.isNotBlank() }
-                ?.toSet()
-                .orEmpty()
-
-        /**
          * This process's graphics memory in KB, as the system counts it
          * (smaps and memtrack): what a GPU engine leaves behind shows up here.
          * Tens of ms: off the main thread.

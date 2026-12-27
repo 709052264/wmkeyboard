@@ -32,9 +32,6 @@ data class LauncherFolder(
 /** The longest folder name the keyboard keeps. */
 const val LAUNCHER_FOLDER_NAME_MAX = 40
 
-/** The folder [app] is filed in, or null. */
-fun List<LauncherFolder>.launcherFolderOf(app: String): LauncherFolder? = firstOrNull { app in it.apps }
-
 /** The folder with this [id], or null. */
 fun List<LauncherFolder>.launcherFolderById(id: String?): LauncherFolder? =
     if (id == null) null else firstOrNull { it.id == id }

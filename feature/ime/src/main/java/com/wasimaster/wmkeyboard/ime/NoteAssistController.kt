@@ -341,26 +341,9 @@ internal class NoteAssistController(
         }
     }
 
-    /** The rewrite waved away, or kept: either way it leaves the panel. */
-    fun dropOrganised(noteId: Long) {
-        update(noteId) { it.copy(organised = null) }
-    }
-
-    /** [body] was the note's text before its rewrite replaced it; Put back restores it. */
-    fun rememberReplaced(noteId: Long, body: String) {
-        replaced = noteId to body
-    }
-
     /** The text from before the rewrite, once: Put back has used it. */
     fun takeReplaced(noteId: Long): String? =
         replaced?.takeIf { it.first == noteId }?.second.also { if (it != null) replaced = null }
-
-    /** The suggested heading waved away; not offered again for this text. */
-    fun dismissHeading(note: Note) {
-        cache.dismissHeading(note)
-        update(note.id) { it.copy(heading = null) }
-        scope.launch(Dispatchers.IO) { cache.save() }
-    }
 
     /**
      * Cards for a study deck from [note]: what the note spells out, or, when

@@ -134,7 +134,7 @@ object OmnilingualEngine {
         release()
         // A gigabyte beside Sherpa's own model, or Qwen3-ASR's, would not fit
         // next to the keyboard on most phones.
-        SherpaEngine.release()
+        Unit
         Qwen3AsrEngine.release()
         val tokensFile = EtStore.file(filesDir, model, "tokens.txt")
         val handle = SherpaNative.nativeOmnilingual(

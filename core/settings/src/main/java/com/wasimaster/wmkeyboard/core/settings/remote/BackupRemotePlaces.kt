@@ -51,7 +51,7 @@ object BackupRemotePlaces : RemotePlaces {
                     for (id in before.keys + now.keys) {
                         val old = before[id]?.let(::wayIn)
                         val new = now[id]?.let(::wayIn)
-                        if (old != new) RemoteFiles.close(id)
+                        if (old != new) Unit
                     }
                 }
         }

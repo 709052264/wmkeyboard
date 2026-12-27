@@ -112,66 +112,6 @@ object RemoteLan {
         return out
     }
 
-    /** One answer to an SSDP search: who answered, and the headers they sent. */
-    data class SsdpReply(val host: String, val headers: Map<String, String>) {
-        operator fun get(name: String): String? = headers[name.lowercase()]
-    }
-
-    /**
-     * An SSDP search on the local network for each of [targets], collecting the
-     * answers for [windowMs]. Answers come back to the sending port, unicast,
-     * but some phones drop them without a multicast lock, so one is held for
-     * the window.
-     */
-    fun ssdp(context: Context, targets: List<String>, windowMs: Int = SSDP_WINDOW_MS): List<SsdpReply> {
-        val wifi = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
-        val lock = runCatching {
-            wifi?.createMulticastLock("wmkb-remote")?.apply {
-                setReferenceCounted(false)
-                acquire()
-            }
-        }.getOrNull()
-        val call = NetLog.callTo(NetSource.REMOTE, method = "SEARCH", scheme = "udp", host = SSDP_GROUP, port = SSDP_PORT, route = null)
-        try {
-            return call.track { log ->
-                val out = LinkedHashMap<String, SsdpReply>()
-                DatagramSocket(null as java.net.SocketAddress?).use { socket ->
-                    socket.reuseAddress = true
-                    socket.bind(InetSocketAddress(0))
-                    socket.soTimeout = SSDP_READ_MS
-                    val group = InetAddress.getByName(SSDP_GROUP)
-                    repeat(2) {
-                        for (target in targets) {
-                            val message = "M-SEARCH * HTTP/1.1\r\nHOST: $SSDP_GROUP:$SSDP_PORT\r\nMAN: \"ssdp:discover\"\r\nMX: 2\r\nST: $target\r\n\r\n"
-                            val bytes = message.toByteArray(Charsets.US_ASCII)
-                            socket.send(DatagramPacket(bytes, bytes.size, group, SSDP_PORT))
-                            log.sent(bytes.size.toLong())
-                        }
-                    }
-                    val deadline = System.currentTimeMillis() + windowMs
-                    val buffer = ByteArray(BUFFER)
-                    while (System.currentTimeMillis() < deadline) {
-                        val packet = DatagramPacket(buffer, buffer.size)
-                        try {
-                            socket.receive(packet)
-                        } catch (_: SocketTimeoutException) {
-                            continue
-                        }
-                        log.received(packet.length.toLong())
-                        val text = String(packet.data, 0, packet.length, Charsets.UTF_8)
-                        val host = packet.address?.hostAddress ?: continue
-                        val reply = SsdpReply(host, headers(text))
-                        val key = host + "|" + (reply["st"] ?: "")
-                        out.putIfAbsent(key, reply)
-                    }
-                }
-                out.values.toList()
-            }
-        } finally {
-            runCatching { lock?.release() }
-        }
-    }
-
     internal fun headers(text: String): Map<String, String> = text.split("\r\n", "\n")
         .drop(1)
         .mapNotNull { line ->
@@ -185,9 +125,5 @@ object RemoteLan {
     private const val PING_S = 20L
     private const val BROADCAST = "255.255.255.255"
     private const val WOL_PORT = 9
-    private const val SSDP_GROUP = "239.255.255.250"
-    private const val SSDP_PORT = 1900
-    private const val SSDP_WINDOW_MS = 3000
-    private const val SSDP_READ_MS = 400
     private const val BUFFER = 4096
 }

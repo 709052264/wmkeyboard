@@ -161,17 +161,6 @@ class LaunchExecutor(private val context: Context) {
         return winner
     }
 
-    /**
-     * Runs calibration now, forgetting the stored answer first; for the
-     * settings row. [otherPackage] is the app to split beside.
-     */
-    suspend fun recalibrate(kind: Kind, otherPackage: String?): LaunchRoute? {
-        val traits = traits()
-        val winner = calibrate(kind, traits, otherPackage?.let(::launchIntentOf))
-        store.put(kind, traits, winner)
-        return winner
-    }
-
     private suspend fun calibrate(kind: Kind, traits: DeviceTraits, other: Intent?): LaunchRoute? {
         val candidates = when (kind) {
             Kind.FLOATING -> LaunchRoutePlanner.floating(traits, emulatedAllowed = false)

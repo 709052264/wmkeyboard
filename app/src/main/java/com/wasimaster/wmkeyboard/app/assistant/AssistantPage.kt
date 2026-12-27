@@ -117,7 +117,7 @@ internal class AssistantDoor(
 
     /** Opens the assistant with [question] in its box and [page] as what it is about. */
     fun ask(question: String, page: AssistantPage?) {
-        SettingsAssistantSession.hand(question, page)
+        Unit
         open()
     }
 }

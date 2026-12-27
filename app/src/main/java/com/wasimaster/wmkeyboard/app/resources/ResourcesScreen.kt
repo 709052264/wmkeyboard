@@ -37,7 +37,6 @@ import com.wasimaster.wmkeyboard.R
 import com.wasimaster.wmkeyboard.app.SettingsGroup
 import com.wasimaster.wmkeyboard.app.WmRow
 import com.wasimaster.wmkeyboard.app.formatBytes
-import com.wasimaster.wmkeyboard.app.launcher.LauncherShizukuRow
 import com.wasimaster.wmkeyboard.core.shell.ShellAccess
 import com.wasimaster.wmkeyboard.app.storage.StorageBar
 import com.wasimaster.wmkeyboard.app.storage.StorageSlice
@@ -494,7 +493,7 @@ private fun BatteryCard(context: Context, useRoot: Boolean, onNavigate: (String)
         } else {
             // The launcher's own row walks through getting, starting and
             // allowing Shizuku, so this asks nothing a second time.
-            item { LauncherShizukuRow() }
+            item { Unit }
         }
         item {
             WmRow(

@@ -103,24 +103,3 @@ internal fun parseObject(text: String): JsonObject? = runCatching { RemoteJson.p
 /** The name a remote shows a TV when it asks to be allowed. */
 internal const val CLIENT_NAME = "WM Keyboard"
 
-/** The settings app's side of pairing: for every kind but Android TV, connecting once is the pairing. */
-object RemotePairing {
-
-    /**
-     * Opens [id]'s session and lets it go again. Samsung and LG ask their owner
-     * on the first connection and hand back a key, which the session stores;
-     * Roku only has to answer. Throws [RemoteException] as the session does.
-     */
-    suspend fun connectOnce(context: Context, id: String) {
-        val device = RemoteStore.get(id) ?: return
-        val session = RemoteSessions.create(context, device) { edit -> RemoteStore.update(context, id, edit) } ?: return
-        try {
-            session.open()
-        } finally {
-            withContext(Dispatchers.IO) { session.close() }
-        }
-    }
-
-    /** Sends one key from the settings app: the "try it" of a code set or a pasted code. */
-    suspend fun tryCode(context: Context, code: String): Boolean = sendIrCode(context, code)
-}

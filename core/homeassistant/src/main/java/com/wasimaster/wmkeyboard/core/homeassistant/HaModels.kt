@@ -92,7 +92,6 @@ data class HaEntity(
     // Fan
     val percentage: Int? get() = attributes.int("percentage")
     val percentageStep: Double get() = attributes.num("percentage_step") ?: 1.0
-    val oscillating: Boolean? get() = attributes.bool("oscillating")
     val direction: String? get() = attributes.str("direction")
 
     // Media player

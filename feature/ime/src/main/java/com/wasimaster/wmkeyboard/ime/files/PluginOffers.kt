@@ -105,26 +105,6 @@ internal class PluginOffers(context: Context) {
         return runCatching { app.startActivity(intent) }.isSuccess
     }
 
-    /**
-     * Fetches the official repository's manifest when its cache is missing or
-     * a week old, under the same rules the Addons screen keeps for its own
-     * refresh: the store's auto-refresh switch, its unmetered-only switch, and
-     * data saving. Blocking; call it off the main thread.
-     */
-    suspend fun refreshIfStale(now: Long = System.currentTimeMillis()) {
-        val store = AddonStore.get(app)
-        val official = AddonStore.SEED_URLS.firstOrNull() ?: return
-        val manifestUrl = AddonRepoCodec.resolveManifestUrl(official)
-        val ref = store.repos().firstOrNull { it.manifestUrl == manifestUrl || it.url == official } ?: return
-        if (ref.cachedManifest.isNotBlank() && now - ref.fetchedAt < STALE_MS) return
-        if (!store.autoRefresh()) return
-        val metered = runCatching { app.getSystemService(ConnectivityManager::class.java)?.isActiveNetworkMetered }.getOrNull() ?: false
-        if (store.refreshUnmeteredOnly() && metered) return
-        val dataSaver = runCatching { SettingsRepository(app).settings.first().dataSaver }.getOrNull() ?: return
-        if (dataSaver.appliesTo(DeviceNetworkState(metered = metered)) && dataSaver.addonRefresh.stopsBackgroundWork) return
-        runCatching { AddonDownloadManager.fetchManifest(store, ref, app.cacheDir) }
-    }
-
     private fun dismissKey(name: String): String =
         name.substringAfterLast('.', "").lowercase().ifEmpty { "name:$name" }
 

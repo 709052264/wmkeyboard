@@ -234,6 +234,4 @@ object ImageGenDownloads {
         if (!staging.renameTo(into)) throw IOException("could not move ${into.name} into place")
     }
 
-    /** This phone's NPU chip, for the screen: null when the NPU model is not offered. */
-    val npuChip: String? get() = ImageGenModels.Catalog.SD15_NPU.npuBuild()?.soc
 }

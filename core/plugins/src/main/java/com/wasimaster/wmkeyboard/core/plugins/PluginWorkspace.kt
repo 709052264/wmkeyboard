@@ -175,7 +175,6 @@ class PluginWorkspace(private var baseDir: File?) {
 
         private const val MAX_NOTE = 80
         private const val INDEX_FILE = "projects.json"
-        private const val PREVIEW_DIR = "preview"
         private const val HISTORY_DIR = "history"
         private const val HISTORY_INDEX = "index.json"
 
@@ -192,23 +191,12 @@ class PluginWorkspace(private var baseDir: File?) {
     @Synchronized
     fun draft(draftId: String): PluginDraft? = draftList.firstOrNull { it.draftId == draftId }
 
-    /** The most recently edited draft whose manifest names [pluginId], so "Edit the code" reopens work in progress. */
-    @Synchronized
-    fun draftFor(pluginId: String): PluginDraft? = drafts().firstOrNull { manifest(it.draftId)?.id == pluginId }
-
     /** The draft's own directory, or null when the id is not a safe path segment or there is nowhere to write. */
     fun dirFor(draftId: String): File? {
         val dir = baseDir ?: return null
         if (!SAFE_ID.matches(draftId)) return null
         return File(dir, draftId)
     }
-
-    fun previewStorageFile(draftId: String): File? = dirFor(draftId)?.let { File(File(it, PREVIEW_DIR), PluginStore.STORAGE_FILE) }
-
-    fun previewLogFile(draftId: String): File? = dirFor(draftId)?.let { File(File(it, PREVIEW_DIR), PluginStore.LOG_FILE) }
-
-    fun previewRemindersFile(draftId: String): File? =
-        dirFor(draftId)?.let { File(File(it, PREVIEW_DIR), PluginStore.REMINDERS_FILE) }
 
     fun script(draftId: String): String? {
         val file = dirFor(draftId)?.let { File(it, SCRIPT_FILE) } ?: return null
@@ -291,15 +279,6 @@ class PluginWorkspace(private var baseDir: File?) {
         return true
     }
 
-    /** Records that the draft was published as [version]. */
-    @Synchronized
-    fun markPublished(draftId: String, version: String, now: Long = System.currentTimeMillis()) {
-        val index = draftList.indexOfFirst { it.draftId == draftId }
-        if (index < 0) return
-        draftList[index] = draftList[index].copy(publishedAt = now, publishedVersion = version, updatedAt = now)
-        save()
-    }
-
     /**
      * Drops drafts whose script has gone, a directory deleted by hand or a create
      * interrupted part-way. Returns true if anything changed.
@@ -339,37 +318,12 @@ class PluginWorkspace(private var baseDir: File?) {
         return runCatching { bytes.decodeToString(throwOnInvalidSequence = true) }.getOrNull()
     }
 
-    /** Writes [text] as [path], making the file when it is new. False when the path is not one a plugin can hold, or the draft is full. */
-    @Synchronized
-    fun writeFile(draftId: String, path: String, text: String, now: Long = System.currentTimeMillis()): Boolean {
-        if (draft(draftId) == null || !isTextFile(path)) return false
-        val file = fileOf(draftId, path) ?: return false
-        if (!file.isFile && files(draftId).size >= MAX_FILES) return false
-        if (!writeAtomically(file, text)) return false
-        touch(draftId, now)
-        return true
-    }
-
     @Synchronized
     fun deleteFile(draftId: String, path: String, now: Long = System.currentTimeMillis()): Boolean {
         if (draft(draftId) == null) return false
         val file = fileOf(draftId, path)?.takeIf { it.isFile } ?: return false
         if (!runCatching { file.delete() }.getOrDefault(false)) return false
         pruneEmptyFolders(draftId, file.parentFile)
-        touch(draftId, now)
-        return true
-    }
-
-    /** Moves [from] to [to]. False when [to] is taken or is not a name a plugin file can have. */
-    @Synchronized
-    fun renameFile(draftId: String, from: String, to: String, now: Long = System.currentTimeMillis()): Boolean {
-        if (draft(draftId) == null || from == to) return false
-        val source = fileOf(draftId, from)?.takeIf { it.isFile } ?: return false
-        val target = fileOf(draftId, to)?.takeIf { !it.exists() } ?: return false
-        val bytes = runCatching { source.readBytes() }.getOrNull() ?: return false
-        if (!writeBytesAtomically(target, bytes)) return false
-        runCatching { source.delete() }
-        pruneEmptyFolders(draftId, source.parentFile)
         touch(draftId, now)
         return true
     }
@@ -390,27 +344,6 @@ class PluginWorkspace(private var baseDir: File?) {
             val tag = PluginLocales.tagOf(path) ?: return@mapNotNull null
             fileText(draftId, path)?.let { tag to it }
         }.toMap()
-
-    /**
-     * Gives a draft made before drafts held files the files of the plugin it
-     * was opened from, and marks it so it is never done twice: a file the
-     * author deletes afterwards stays deleted. False when the draft needed
-     * nothing or the copy failed.
-     */
-    @Synchronized
-    fun adoptFiles(draftId: String, files: Map<String, ByteArray>): Boolean {
-        val index = draftList.indexOfFirst { it.draftId == draftId }
-        if (index < 0 || draftList[index].layout >= FILES_LAYOUT) return false
-        val root = filesDir(draftId) ?: return false
-        val copied = files.entries.filter { isFilePath(it.key) }.take(MAX_FILES).all { (path, bytes) ->
-            val file = File(root, path)
-            file.isFile || writeBytesAtomically(file, bytes)
-        }
-        if (!copied) return false
-        draftList[index] = draftList[index].copy(layout = FILES_LAYOUT)
-        save()
-        return files.isNotEmpty()
-    }
 
     private fun filesDir(draftId: String): File? = dirFor(draftId)?.let { File(it, FILES_DIR) }
 

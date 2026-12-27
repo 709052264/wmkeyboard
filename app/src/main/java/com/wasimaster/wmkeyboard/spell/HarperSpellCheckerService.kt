@@ -31,56 +31,6 @@ import java.util.Locale
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
-/**
- * WM Keyboard as Android's spell checker: the red underline in other apps,
- * and the fixes a tap on it offers.
- *
- * One service, two halves. Spelling comes from the same word lists the strip
- * reads (#511), in every language with a list on the phone: the downloaded
- * list, English's bundled one, the lists the user imported, and the words
- * learned from them on top. Where the language has a Hunspell dictionary, a
- * GiellaLT speller or Voikko, that is asked too (#1833): no list holds every
- * Hungarian case ending or compound, and their rules do. Grammar
- * comes from Harper, for English only and only where the build carries it;
- * its own spelling lints are dropped, because the word lists are the spelling
- * authority and Harper's are case-sensitive ("github" against "GitHub").
- *
- * There used to be two services, one per half, both listed in Android's
- * settings under the same name. The merged one keeps the Harper component's
- * class name: Android remembers the chosen checker by component, and an app
- * cannot change that choice, so renaming it would silently switch spell
- * checking off for everyone who had picked it.
- *
- * Runs in the app's own process, independent of the keyboard, so it works in
- * every app even when WM Keyboard is not the active input method. Nothing runs
- * until the user picks it under the system's spell checker setting. What it
- * has open is shared by every app's session and let go when nobody has asked
- * for a while ([OpenSpellLanguages]).
- */
-/**
- * Undoes the old builds' switch-off. A build made without Harper (F-Droid)
- * used to disable the spell checker component, and a component's enabled
- * state survives an update; the merged checker has word lists to answer with
- * in every build, so it belongs in Android's settings everywhere.
- */
-object SpellCheckerComponent {
-
-    /** Writes only when the state is wrong, so a process start pays one read. */
-    fun restore(context: Context) {
-        val component = ComponentName(context, HarperSpellCheckerService::class.java)
-        val pm = context.packageManager
-        runCatching {
-            if (pm.getComponentEnabledSetting(component) == PackageManager.COMPONENT_ENABLED_STATE_DISABLED) {
-                pm.setComponentEnabledSetting(
-                    component,
-                    PackageManager.COMPONENT_ENABLED_STATE_DEFAULT,
-                    PackageManager.DONT_KILL_APP,
-                )
-            }
-        }
-    }
-}
-
 class HarperSpellCheckerService : SpellCheckerService() {
 
     override fun createSession(): Session = WMSpellSession(applicationContext)

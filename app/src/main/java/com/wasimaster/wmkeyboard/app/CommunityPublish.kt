@@ -167,93 +167,11 @@ internal fun PublishStickerPackDialog(pack: StickerPack, onDismiss: () -> Unit) 
         payload = {
             val store = StickerPackStore.get(context)
             ByteArrayOutputStream().also { out ->
-                StickerPackFile.write(out, pack, BuildConfig.VERSION_CODE, BuildConfig.VERSION_NAME) { store.fileFor(pack.id, it) }
+                Unit
             }.toByteArray()
         },
         canShrink = false,
         onDismiss = onDismiss,
-    )
-}
-
-/**
- * Opens the publish dialog for the user's snippets. Snippets are the one kind
- * that holds personal text (an address, a phone number), so the dialog asks
- * which folder goes rather than sending the whole library, and says to check.
- */
-@Composable
-internal fun PublishSnippetsDialog(snippets: List<Snippet>, folders: List<SnippetFolder>, onDismiss: () -> Unit) {
-    val context = LocalContext.current
-    // Only folders something is filed in; null is every snippet.
-    val filled = folders.filter { folder -> snippets.any { it.folderId == folder.id } }
-    var folderId by rememberSaveable { mutableStateOf<Long?>(filled.firstOrNull()?.id) }
-    val chosen = folderId?.let { id -> snippets.filter { it.folderId == id } } ?: snippets
-    CommunityPublishDialog(
-        kind = CommunitySubmission.Kind.SNIPPETS,
-        defaultName = filled.firstOrNull { it.id == folderId }?.name.orEmpty(),
-        credit = null,
-        payload = {
-            SnippetFile.encode(
-                chosen,
-                appVersion = BuildConfig.VERSION_CODE,
-                appVersionName = BuildConfig.VERSION_NAME,
-                folders = folders,
-                images = SnippetStore.imageBytes(context.filesDir, chosen),
-            ).toByteArray()
-        },
-        canShrink = false,
-        onDismiss = onDismiss,
-        extra = {
-            if (filled.isNotEmpty()) {
-                Text(
-                    stringResource(R.string.community_publish_snippets_folder_label),
-                    style = MaterialTheme.typography.labelLarge,
-                )
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for (folder in filled) {
-                        FilterChip(
-                            selected = folderId == folder.id,
-                            onClick = { folderId = folder.id },
-                            label = { Text(folder.name) },
-                        )
-                    }
-                    FilterChip(
-                        selected = folderId == null,
-                        onClick = { folderId = null },
-                        label = { Text(stringResource(R.string.community_publish_snippets_all)) },
-                    )
-                }
-            }
-            Text(
-                pluralStringResource(R.plurals.community_publish_snippets_check, chosen.size, chosen.size),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        },
-    )
-}
-
-/**
- * Opens the publish dialog for one plugin. [payload] makes its `.wmplugin`,
- * the same file Export writes: from the installed copy on the plugin's page,
- * from the draft in the plugin editor. Called off the main thread.
- */
-@Composable
-internal fun PublishPluginDialog(name: String, payload: () -> ByteArray, onDismiss: () -> Unit) {
-    CommunityPublishDialog(
-        kind = CommunitySubmission.Kind.PLUGIN,
-        defaultName = name,
-        credit = null,
-        payload = { payload() },
-        canShrink = false,
-        onDismiss = onDismiss,
-        extra = {
-            // A plugin is code: say who reads it, and what the bot shows them.
-            Text(
-                stringResource(R.string.community_publish_plugin_review),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        },
     )
 }
 

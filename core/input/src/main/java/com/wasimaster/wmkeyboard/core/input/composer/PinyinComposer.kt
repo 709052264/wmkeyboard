@@ -644,7 +644,6 @@ object PinyinComposer : Composer {
         CjkLearning.learnPair(NAMESPACE, previous, picked)
     }
 
-
     /**
      * A candidate word, the input chars (keys) it covers, the reading behind it,
      * and the Simplified text the decoder found, which [text] may be the

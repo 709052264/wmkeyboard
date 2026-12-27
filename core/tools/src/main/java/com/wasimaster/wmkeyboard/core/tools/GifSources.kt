@@ -204,17 +204,6 @@ object GifSources {
         return if (chips.size > 1) chips else emptyList()
     }
 
-    /** The stickers panel's chip for dynamic stickers, keyed [key]. */
-    fun dynamicChip(key: String): SourceChip = SourceChip(R.string.core_tools_gif_source_dynamic, GifSource.DYNAMIC, key)
-
-    /** Index of the active chip in [chips], falling back to the lead group's, then the first. */
-    fun selectedChip(chips: List<SourceChip>, selected: String, providers: List<MediaTarget>, mode: ChainMode): Int {
-        val exact = chips.indexOfFirst { it.key == selected }
-        if (exact >= 0) return exact
-        val own = providers.filter { ownChip(it, mode) }.mapTo(HashSet()) { it.key }
-        return chips.indexOfFirst { it.key !in own }.coerceAtLeast(0)
-    }
-
     /** [targets] for a plain list of sources, one provider each: tabs, or mixed. */
     fun targets(sources: List<GifSource>, selected: GifSource, tabs: Boolean): List<GifSource> =
         targets(sources.map(::MediaTarget), selected.name, if (tabs) ChainMode.TABS else ChainMode.MIX).map { it.source }
@@ -222,10 +211,6 @@ object GifSources {
     /** [chips] for a plain list of sources: tabs, or mixed. */
     fun chips(sources: List<GifSource>, tabs: Boolean): List<SourceChip> =
         chips(sources.map(::MediaTarget), if (tabs) ChainMode.TABS else ChainMode.MIX)
-
-    /** [selectedChip] for a plain list of sources in mixed mode. */
-    fun selectedChip(chips: List<SourceChip>, selected: GifSource): Int =
-        selectedChip(chips, selected.name, chips.map { MediaTarget(it.source) }, ChainMode.MIX)
 
     /**
      * A cell's shape in the picker grid. Clamped so one degenerate banner or
@@ -287,9 +272,6 @@ object GifSources {
      */
     fun targetRowRatio(perRow: Int): Float = perRow.coerceAtLeast(1) + 0.2f
 
-    /** The ratio-width a row wants at the shipped three to a row. */
-    val TARGET_ROW_RATIO: Float get() = targetRowRatio(DEFAULT_PER_ROW)
-
     /** Items to a row unless the setting says otherwise. */
     const val DEFAULT_PER_ROW = 3
 
@@ -341,7 +323,4 @@ object GifSources {
     fun bySource(items: List<GifItem>): List<GifItem> =
         items.groupBy { it.source }.values.flatten()
 
-    /** Whether row [index] of [rows] is the last of its source's, so it is laid out as a grid's last row. */
-    fun endsSection(rows: List<List<GifItem>>, index: Int): Boolean =
-        index == rows.lastIndex || rows[index + 1].firstOrNull()?.source != rows[index].firstOrNull()?.source
 }

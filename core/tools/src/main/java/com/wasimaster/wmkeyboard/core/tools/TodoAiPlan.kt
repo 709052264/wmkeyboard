@@ -29,8 +29,6 @@ data class TodoAiPlan(
     /** Whether there is anything to add or change. */
     val proposes: Boolean get() = rewrite != null || steps.isNotEmpty()
 
-    /** Every step's minutes, a step with none counting [TodoAiPlans.DEFAULT_STEP_MINUTES]. */
-    val totalMinutes: Int get() = steps.sumOf { it.minutes ?: TodoAiPlans.DEFAULT_STEP_MINUTES }
 }
 
 /**

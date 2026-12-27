@@ -75,8 +75,4 @@ object TodoPrefs {
         if (new.version != old.version) p[VERSION] = new.version
     }
 
-    /** See [TodoSettings.version]. */
-    fun bumpVersion(p: MutablePreferences) {
-        p[VERSION] = (p[VERSION] ?: 0) + 1
-    }
 }

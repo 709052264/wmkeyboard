@@ -45,39 +45,6 @@ internal data class GhostAnchor(
 )
 
 /**
- * The caret line from an editor's cursor report, or null when the report
- * left the insertion marker out or said it is scrolled out of sight.
- * Everything goes through the report's matrix, which takes the editor's
- * local coordinates to the screen's.
- */
-internal fun ghostAnchorOf(info: CursorAnchorInfo): GhostAnchor? {
-    val x = info.insertionMarkerHorizontal
-    val top = info.insertionMarkerTop
-    val bottom = info.insertionMarkerBottom
-    if (x.isNaN() || top.isNaN() || bottom.isNaN() || bottom <= top) return null
-    if (info.insertionMarkerFlags and CursorAnchorInfo.FLAG_HAS_INVISIBLE_REGION != 0) return null
-    val baseline = info.insertionMarkerBaseline.takeUnless { it.isNaN() } ?: (bottom - (bottom - top) * DESCENT_SHARE)
-    val matrix = info.matrix
-    val points = floatArrayOf(x, top, x, baseline, x, bottom)
-    matrix.mapPoints(points)
-    var left = Float.NaN
-    var right = Float.NaN
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        info.editorBoundsInfo?.editorBounds?.let { local ->
-            val bounds = RectF(local)
-            matrix.mapRect(bounds)
-            left = bounds.left
-            right = bounds.right
-        }
-    }
-    val rtl = info.insertionMarkerFlags and CursorAnchorInfo.FLAG_IS_RTL != 0
-    return GhostAnchor(points[0], points[1], points[3], points[5], left, right, rtl)
-}
-
-/** The part of a line below its baseline, for an editor that reports no baseline. */
-private const val DESCENT_SHARE = 0.22f
-
-/**
  * The AI continuation drawn as faded text right after what the user typed,
  * in the field itself (the idea is Coreply's; this is our own drawing).
  *

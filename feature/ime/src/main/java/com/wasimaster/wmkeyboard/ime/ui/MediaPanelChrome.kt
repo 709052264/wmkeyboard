@@ -105,15 +105,6 @@ internal fun ColumnScope.MediaHeaderReveal(
 }
 
 /**
- * Whether the GIF or sticker panel's body has a row over its results: its
- * search box, which a full-bleed panel has in its header instead, a row of
- * [chips] (sources, packs, the Text grid's), which a search hides, or the
- * [categories].
- */
-internal fun mediaRowsShown(fullBleed: Boolean, searching: Boolean, chips: Boolean, categories: Boolean): Boolean =
-    !fullBleed || categories || (chips && !searching)
-
-/**
  * The results' own space at their top, which scrolls away with them: [spacing],
  * less the [gapAbove] them that stays put. At rest they are [spacing] below
  * what is over them, or [gapAbove] when that is more; scrolled, [gapAbove].

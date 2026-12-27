@@ -190,23 +190,6 @@ object KdeConnectHub {
         reconcile()
     }
 
-    /**
-     * Holds clipboard sharing with [deviceId], or with every computer when
-     * null, for [minutes] (0: until it is turned back on), #918. Written to
-     * settings, so the pause outlives the process; the engine sees it once
-     * the new settings reach [applySettings].
-     */
-    fun pauseClipboard(context: Context, deviceId: String?, minutes: Int) {
-        val now = System.currentTimeMillis()
-        val until = KdeClipboardPause.endFor(minutes, now)
-        val appContext = context.applicationContext
-        val name = deviceId?.let { state.value.device(it)?.name }
-        io.launch {
-            SettingsRepository(appContext).updateKdeClipboardPauses { KdeClipboardPause.pause(it, deviceId, until, now) }
-        }
-        notifyClipboardPaused(appContext, deviceId, name, until)
-    }
-
     /** Sharing back on with [deviceId], or with everything when null. [done] runs once it is written. */
     fun resumeClipboard(context: Context, deviceId: String?, done: () -> Unit = {}) {
         val appContext = context.applicationContext
@@ -245,12 +228,6 @@ object KdeConnectHub {
             }
         }
         reconcile()
-    }
-
-    /** [who] is showing (or no longer showing) a list of nearby devices. */
-    fun setBrowsing(who: Reason, on: Boolean) {
-        val changed = if (on) browsers.add(who) else browsers.remove(who)
-        if (changed) reconcile()
     }
 
     /** True once a computer has been paired; false before the first unlock, when that cannot be known. */
@@ -684,35 +661,6 @@ object KdeConnectHub {
             setContentIntent(
                 PendingIntent.getActivity(context, 3, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE),
             )
-        }
-    }
-
-    /**
-     * A row in the shade while sharing is held, with Resume on it: the pause
-     * is easy to forget, and this is where it can be ended without opening the
-     * keyboard. A timed one leaves the shade when it ends.
-     */
-    private fun notifyClipboardPaused(context: Context, deviceId: String?, deviceName: String?, untilMs: Long) {
-        val forever = untilMs == KdeClipboardPause.FOREVER
-        val time = if (forever) "" else android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date(untilMs))
-        val body = when {
-            deviceName != null && forever -> context.safeString(R.string.ime_kde_notify_paused_device_forever, deviceName)
-            deviceName != null -> context.safeString(R.string.ime_kde_notify_paused_device_until, deviceName, time)
-            forever -> context.getString(R.string.ime_kde_notify_paused_all_forever)
-            else -> context.safeString(R.string.ime_kde_notify_paused_all_until, time)
-        }
-        val resume = PendingIntent.getBroadcast(
-            context, 5,
-            Intent(ACTION_RESUME_CLIPBOARD).setPackage(context.packageName).putExtra(EXTRA_DEVICE, deviceId),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
-        WmNotifications.post(context, NotificationKind.CONNECT, NotificationIds.CONNECT_PAUSE) {
-            setContentTitle(context.getString(R.string.ime_kde_notify_paused_title))
-            setContentText(body)
-            setOnlyAlertOnce(true)
-            setSilent(true)
-            if (!forever) setTimeoutAfter((untilMs - System.currentTimeMillis()).coerceAtLeast(1))
-            addAction(0, context.getString(R.string.ime_kde_clipboard_resume), resume)
         }
     }
 

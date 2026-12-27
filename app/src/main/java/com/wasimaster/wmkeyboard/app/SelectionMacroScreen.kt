@@ -257,7 +257,7 @@ internal fun SelectionMacroSettingsScreen(
                 default = SettingsDefaults.lookup.selectionMenu,
                 info = stringResource(R.string.lookup_settings_selection_info),
             ) { on ->
-                LookupSelectionMenu.apply(context, on)
+                Unit
                 scope.launch { repository.updateLookup { it.copy(selectionMenu = on) } }
             }
         }

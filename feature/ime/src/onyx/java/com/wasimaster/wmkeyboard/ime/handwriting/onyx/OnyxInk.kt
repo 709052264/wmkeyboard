@@ -92,36 +92,6 @@ private object OnyxSdkInitialization {
     }
 }
 
-@Composable
-@Suppress("LongParameterList")
-internal fun OnyxInkCanvas(
-    modifier: Modifier,
-    style: OnyxPenStyle,
-    chrome: OnyxChromeRegions,
-    handwriting: HandwritingUi,
-    inputState: OnyxInputState,
-    onStrokeStart: () -> Unit,
-    onStrokeCancel: () -> Unit,
-    onStroke: (HwStroke, IntSize) -> Unit,
-) {
-    AndroidView(
-        factory = { context -> OnyxRawInkView(context) },
-        modifier = modifier,
-        onRelease = { view -> view.dispose() },
-        update = { view ->
-            view.bind(
-                style = style,
-                chrome = chrome,
-                handwriting = handwriting,
-                inputState = inputState,
-                onStrokeStart = onStrokeStart,
-                onStrokeCancel = onStrokeCancel,
-                onStroke = onStroke,
-            )
-        },
-    )
-}
-
 /**
  * Word-burst hardware raw ink surface:
  * - Keeps BOOX firmware raw drawing continuously enabled across all strokes of

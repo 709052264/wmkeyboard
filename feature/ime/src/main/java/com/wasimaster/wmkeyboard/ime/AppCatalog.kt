@@ -73,22 +73,6 @@ data class LauncherApp(
     val otherProfile: Boolean get() = profile != null
 }
 
-/**
- * One cell of the browsing grid: a folder (#919) with the apps it shows, or
- * one app on its own.
- */
-sealed interface LauncherCell {
-    val key: String
-
-    data class Folder(val folder: LauncherFolder, val apps: List<LauncherApp>) : LauncherCell {
-        override val key: String get() = "folder:${folder.id}"
-    }
-
-    data class App(val app: LauncherApp) : LauncherCell {
-        override val key: String get() = app.key
-    }
-}
-
 data class LauncherActivity(
     val packageName: String,
     val className: String,
@@ -241,25 +225,6 @@ object AppCatalog {
     }
 
     /**
-     * The browsing grid: [folders] first, in their order, each with the apps
-     * of [sorted] filed in it (in the folder's own order), then every app in
-     * no folder, in [sorted]'s order. A folder none of whose apps is in
-     * [sorted] (all uninstalled, or hidden) is left out but stays saved.
-     */
-    fun arrangeGrid(sorted: List<LauncherApp>, folders: List<LauncherFolder>): List<LauncherCell> {
-        if (folders.isEmpty()) return sorted.map { LauncherCell.App(it) }
-        val byKey = sorted.associateBy { it.key }
-        val filed = HashSet<String>()
-        val cells = ArrayList<LauncherCell>(sorted.size)
-        for (folder in folders) {
-            val apps = folder.apps.mapNotNull { key -> byKey[key]?.takeIf { filed.add(key) } }
-            if (apps.isNotEmpty()) cells += LauncherCell.Folder(folder, apps)
-        }
-        sorted.filterTo(ArrayList()) { it.key !in filed }.mapTo(cells) { LauncherCell.App(it) }
-        return cells
-    }
-
-    /**
      * Every activity declared by [packageName], exported-and-enabled first.
      * Empty when the package is not visible or declares none.
      */
@@ -320,30 +285,4 @@ object AppCatalog {
         }
     }
 
-    /**
-     * The grid order: pinned apps lead in the user's pin order, then the rest
-     * alphabetically or by recency, per the sort setting. [recents] is
-     * most-recent-first app keys ([LauncherApp.key]), as is [pinned].
-     */
-    fun sortApps(
-        apps: List<LauncherApp>,
-        recentFirst: Boolean,
-        pinned: List<String>,
-        recents: List<String>,
-    ): List<LauncherApp> {
-        val byKey = apps.associateBy { it.key }
-        val lead = pinned.mapNotNull { byKey[it] }
-        val pinnedSet = pinned.toSet()
-        val rest = apps.filter { it.key !in pinnedSet }
-        val ordered = if (recentFirst) {
-            val rank = recents.withIndex().associate { (i, key) -> key to i }
-            rest.sortedWith(
-                compareBy<LauncherApp> { rank[it.key] ?: Int.MAX_VALUE }
-                    .thenBy { it.label.lowercase() },
-            )
-        } else {
-            rest
-        }
-        return lead + ordered
-    }
 }

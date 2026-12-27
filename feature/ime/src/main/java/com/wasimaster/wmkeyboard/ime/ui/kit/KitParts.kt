@@ -297,24 +297,6 @@ internal fun ActionBar(actions: List<KitAction>, modifier: Modifier = Modifier, 
     }
 }
 
-/** Dots for a pager: the current one stretched into a short bar, the move eased. */
-@Composable
-internal fun PagerDots(count: Int, index: Int, modifier: Modifier = Modifier, animate: Boolean = true) {
-    val kb = LocalKbTheme.current
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-        for (i in 0 until count) {
-            val on = i == index
-            val width by animateDpAsState(if (on) DOT_BAR else DOT, if (animate) tween(DOT_MS) else tween(0), label = "kit-dot")
-            Box(
-                Modifier
-                    .size(width = width, height = DOT)
-                    .clip(CircleShape)
-                    .background(if (on) kb.accent else kb.secondaryText.copy(alpha = 0.35f)),
-            )
-        }
-    }
-}
-
 /**
  * Labels on one pill, the chosen one under a fill that slides to it. Lifted
  * from the Send panel's Link | Nearby (#729), with any number of segments.
@@ -384,50 +366,8 @@ internal fun SegmentedPill(
     }
 }
 
-/** One step of a [ProgressRail]: its name, how far along it is (1 = done), and whether it is the one under way. */
-internal class RailStep(val label: String, val fraction: Float, val active: Boolean)
-
-/**
- * Steps side by side, each a name over a thin bar: done ones full, the one
- * under way filling, the rest dim. A run's phases in a panel header.
- */
-@Composable
-internal fun RowScope.ProgressRail(steps: List<RailStep>, modifier: Modifier = Modifier, animate: Boolean = true) {
-    val kb = LocalKbTheme.current
-    Row(modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-        steps.forEach { step ->
-            val done = step.fraction >= 1f
-            val fill by animateFloatAsState(step.fraction.coerceIn(0f, 1f), if (animate) tween(GLIDE_MS) else tween(0), label = "kit-rail")
-            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    step.label,
-                    color = when {
-                        step.active -> kb.suggestionText
-                        done -> kb.secondaryText
-                        else -> kb.secondaryText.copy(alpha = 0.5f)
-                    },
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(Modifier.height(4.dp))
-                val track = kb.divider
-                val accent = kb.accent
-                Canvas(Modifier.fillMaxWidth().height(4.dp)) {
-                    val r = androidx.compose.ui.geometry.CornerRadius(size.height / 2)
-                    drawRoundRect(track, size = size, cornerRadius = r)
-                    if (fill > 0f) drawRoundRect(accent, size = Size(size.width * fill, size.height), cornerRadius = r)
-                }
-            }
-        }
-    }
-}
-
 private const val RING_START = 135f
 private const val RING_SWEEP = 270f
 private const val RING_TICKS = 6
 private val DOT = 6.dp
-private val DOT_BAR = 18.dp
-private const val DOT_MS = 200
 private const val SEGMENT_MS = 200

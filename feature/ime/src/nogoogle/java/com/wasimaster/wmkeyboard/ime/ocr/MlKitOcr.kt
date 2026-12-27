@@ -14,8 +14,6 @@ internal object MlKitOcr {
 
     fun ready(script: MlKitScript): Boolean = false
 
-    fun isDownloading(failure: Throwable?): Boolean = false
-
     class Readers : AutoCloseable {
         fun prepare(script: MlKitScript) = Unit
 

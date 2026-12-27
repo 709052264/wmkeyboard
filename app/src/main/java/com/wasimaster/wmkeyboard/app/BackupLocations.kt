@@ -408,7 +408,7 @@ internal fun LocationsGroup(
         )
     }
     restoring?.let { location ->
-        RemoteRestoreDialog(repository, auto, location) { restoring = null }
+        Unit
     }
     removing?.let { location ->
         AlertDialog(

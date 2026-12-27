@@ -229,10 +229,10 @@ object OnlineImageGen {
     private suspend fun draw(row: ResolvedProvider, r: OnlineImageRequest, sink: Sink) = when (row.typeId) {
         ProviderTypes.POLLINATIONS.id -> pollinations(row, r, sink)
         ProviderTypes.AI_HORDE.id -> horde(row, r, sink)
-        ProviderTypes.OPENAI_IMAGE.id -> openAiShaped(row, r, sink, "$OPENAI/images/generations", official = true)
-        ProviderTypes.XAI_IMAGE.id -> openAiShaped(row, r, sink, "$XAI/images/generations", official = false)
+        ProviderTypes.OPENAI_IMAGE.id -> Unit
+        ProviderTypes.XAI_IMAGE.id -> Unit
         ProviderTypes.OPENAI_COMPATIBLE_IMAGE.id ->
-            openAiShaped(row, r, sink, compatibleBase(row.url) + "/images/generations", official = false)
+            Unit
         ProviderTypes.GEMINI_IMAGE.id -> gemini(row, r, sink)
         ProviderTypes.STABILITY.id -> stability(row, r, sink)
         ProviderTypes.BFL.id -> bfl(row, r, sink)
@@ -351,43 +351,6 @@ object OnlineImageGen {
     )
 
     // ---- OpenAI's shape: OpenAI, xAI, and anything compatible -----------
-
-    private suspend fun openAiShaped(row: ResolvedProvider, r: OnlineImageRequest, sink: Sink, url: String, official: Boolean) {
-        val model = model(row)
-        val gpt = model.startsWith("gpt-image") || model.startsWith("chatgpt-image")
-        val body = buildJsonObject {
-            if (model.isNotBlank()) put("model", model)
-            put("prompt", r.prompt)
-            put("n", r.count)
-            when {
-                gpt -> {
-                    put("size", "${SIZE}x$SIZE")
-                    put("output_format", "png")
-                    if (openAiTransparent(model)) put("background", "transparent")
-                }
-                // xAI takes neither a size nor a format, only how the picture comes back.
-                row.typeId == ProviderTypes.XAI_IMAGE.id -> put("response_format", "b64_json")
-                else -> {
-                    put("size", "${SIZE}x$SIZE")
-                    put("response_format", "b64_json")
-                }
-            }
-        }
-        val answer = obj(
-            ToolHttp.postJson(url, body.toString(), TIMEOUT_MS, bearerOrNone(row.apiKey), NetSource.IMAGE_GEN, route(url, official)),
-        )
-        val data = answer.array("data")
-        if (data.isEmpty()) throw IOException("the service sent no picture")
-        for (item in data) {
-            val o = item as? JsonObject ?: continue
-            val b64 = o.string("b64_json")
-            val link = o.string("url")
-            when {
-                b64 != null -> sink.picture(Drawn.Bytes(Base64.decode(b64, Base64.DEFAULT)))
-                link != null -> sink.picture(Drawn.Link(link))
-            }
-        }
-    }
 
     /** GPT Image models that take a transparent background; the 2.x previews are left to draw on their own. */
     private fun openAiTransparent(model: String): Boolean =

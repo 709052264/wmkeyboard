@@ -136,7 +136,6 @@ object JapaneseComposer : Composer {
      */
     private const val READING_PUNCTUATION = "、。，．！？・…ー〜"
 
-
     override fun candidates(buffer: String): List<String> = candidates(buffer, LIMIT)
 
     override fun candidates(buffer: String, limit: Int): List<String> =
@@ -165,7 +164,6 @@ object JapaneseComposer : Composer {
         val cand = ranked(buffer).getOrNull(index) ?: return
         CjkLearning.adjust(NAMESPACE, cand.reading, cand.text, cand.source, adjustment)
     }
-
 
     /**
      * A candidate word, the romaji input chars it covers, and its kana

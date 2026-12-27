@@ -47,8 +47,6 @@ data class AiHistoryEntry(
 
     companion object {
         const val COMMITTED_NONE = "NONE"
-        const val COMMITTED_REPLACE = "REPLACE"
-        const val COMMITTED_INSERT = "INSERT"
     }
 }
 
@@ -116,13 +114,6 @@ class AiHistoryStore(
         return stored
     }
 
-    /** Records that the user put this answer into the field. */
-    @Synchronized
-    fun markCommitted(id: Long, how: String) {
-        val index = entries.indexOfFirst { it.id == id }
-        if (index >= 0) entries[index] = entries[index].copy(committed = how)
-    }
-
     @Synchronized
     fun delete(id: Long) {
         entries.removeAll { it.id == id }
@@ -187,8 +178,6 @@ class AiHistoryStore(
 
     companion object {
         const val DEFAULT_MAX_ITEMS = 100
-        const val MIN_MAX_ITEMS = 10
-        const val MAX_ITEMS_CEILING = 500
 
         /**
          * Longest run of the user's own text one record keeps. The record count

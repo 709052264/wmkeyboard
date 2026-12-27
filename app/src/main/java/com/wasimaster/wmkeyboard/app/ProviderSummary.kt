@@ -435,7 +435,7 @@ internal fun rememberProviderFacts(kinds: Set<String>, settings: LiveSettings): 
     val facts = HashMap<String, ProviderFacts>()
     if (ProviderTypes.WHISPER.id in kinds) {
         val states by WhisperDownloadManager.states.collectAsState()
-        LaunchedEffect(Unit) { withContext(Dispatchers.IO) { WhisperDownloadManager.refresh(filesDir) } }
+        LaunchedEffect(Unit) { withContext(Dispatchers.IO) { Unit } }
         facts[ProviderTypes.WHISPER.id] = whisperFacts(settings.watch { it.whisper.modelId }, states)
     }
     if (ProviderTypes.WHISTLE.id in kinds) {
@@ -457,7 +457,7 @@ internal fun rememberProviderFacts(kinds: Set<String>, settings: LiveSettings): 
     }
     if (ProviderTypes.ON_DEVICE_AI.id in kinds) {
         val states by LocalLlmDownloadManager.states.collectAsState()
-        LaunchedEffect(Unit) { withContext(Dispatchers.IO) { LocalLlmDownloadManager.refresh(filesDir) } }
+        LaunchedEffect(Unit) { withContext(Dispatchers.IO) { Unit } }
         facts[ProviderTypes.ON_DEVICE_AI.id] = localLlmFacts(settings.watch { it.ai.localModelId }, states)
     }
     if (ProviderTypes.ML_KIT.id in kinds && OnDeviceTranslator.offered) {

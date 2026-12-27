@@ -160,10 +160,6 @@ data class LocalLlmModel(
     /** The engine that runs it, from its format. */
     val runtime: LocalLlmRuntime get() = format.runtime
 
-    /** What this row's format means, to show beside the choice of version. */
-    @get:StringRes
-    val versionInfoRes: Int? get() = quantInfoRes ?: quant?.infoRes
-
     /** What downloading the standard file costs: the model and its projector. */
     val downloadBytes: Long get() = sizeBytes + (projector?.sizeBytes ?: 0L)
 }
@@ -910,10 +906,6 @@ object LocalLlmCatalog {
         }
     }
 
-    /** Every row of [model]'s family, smallest format first; just [model] when it has no versions. */
-    fun versionsOf(model: LocalLlmModel): List<LocalLlmModel> =
-        model.family?.let { family -> models.filter { it.family == family }.sortedBy { it.sizeBytes } } ?: listOf(model)
-
     /** The commit of gemma-4-E2B-it-litert-lm the Tensor builds are pinned at (2026-11-11). */
     private const val GEMMA4_E2B_NPU_REVISION = "2d74ac41a33d7da82f39f7d5720a04c68514a103"
 
@@ -956,10 +948,6 @@ object LocalLlmCatalog {
      */
     fun downloadTarget(model: LocalLlmModel, npuSoc: String?): Pair<String, Long> =
         npuBuild(model, npuSoc)?.let { it.fileName to it.sizeBytes } ?: (model.fileName to model.sizeBytes)
-
-    /** What downloading [model] costs in all, for the user: [downloadTarget] plus a vision model's projector. */
-    fun downloadSize(model: LocalLlmModel, npuSoc: String?): Long =
-        npuBuild(model, npuSoc)?.sizeBytes ?: model.downloadBytes
 
     /**
      * Whether the model behind a selection id can read a picture: true or

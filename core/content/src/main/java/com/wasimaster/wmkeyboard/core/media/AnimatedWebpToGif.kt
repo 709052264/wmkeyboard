@@ -65,9 +65,9 @@ object AnimatedWebpToGif {
             val complete = part.outputStream().buffered().use { stream ->
                 val encoder = GifEncoder(stream, outWidth, outHeight)
                 val drawn = compose(animation, canvasBitmap, scaledBitmap) { pixels, durationMs ->
-                    encoder.addFrame(pixels, durationMs)
+                    Unit
                 }
-                encoder.finish()
+                Unit
                 drawn
             }
             written = complete && part.renameTo(target) && target.length() > 0

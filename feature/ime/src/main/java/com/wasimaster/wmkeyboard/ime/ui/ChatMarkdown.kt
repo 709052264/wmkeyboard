@@ -291,7 +291,7 @@ private fun FoldableHeading(folded: Boolean?, colors: ChatMarkdownColors, onTogg
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f)) { heading() }
-        NoteFoldButton(folded, if (folded) colors.text else colors.dim, onToggle)
+        Unit
     }
 }
 

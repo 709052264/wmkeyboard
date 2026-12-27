@@ -262,9 +262,6 @@ class AiMemoryStore(private val storageFile: File?) {
         /** Path under the app's private files directory. */
         const val FILE_PATH = "ai/memory.json"
 
-        /** [AiMemory.source] of a memory the user added on the settings screen. */
-        const val SOURCE_MANUAL = "manual"
-
         /** [AiMemory.source] prefix of one a model saved in a chat. */
         const val SOURCE_CHAT = "chat:"
 

@@ -14,8 +14,6 @@ data class OutlineSpec(val widthPx: Float = 0f, val color: Int = android.graphic
         /** Below half a pixel there is nothing to draw. */
         const val MIN_VISIBLE_PX = 0.5f
 
-        /** As wide as the slider goes, at the 512 canvas. */
-        const val MAX_WIDTH_PX = 24f
     }
 }
 

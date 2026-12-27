@@ -59,7 +59,6 @@ object SignalStickerDownloads {
     private const val CACHE_DIR = "signal_stickers"
     private const val MAX_MANIFEST_BYTES = 1L * 1024 * 1024
     private const val MAX_STICKER_BYTES = 3L * 1024 * 1024
-    private const val MAX_CACHE_BYTES = 32L * 1024 * 1024
     private const val PARALLEL_DOWNLOADS = 4
     private const val HTTP_FORBIDDEN = 403
     private const val HTTP_NOT_FOUND = 404
@@ -206,15 +205,4 @@ object SignalStickerDownloads {
     private fun packDir(cacheDir: File, packId: String): File =
         File(File(cacheDir, CACHE_DIR), packId).apply { mkdirs() }
 
-    /** Deletes the least recently used cached stickers once the cache passes its cap. */
-    fun trimCache(cacheDir: File) {
-        val files = File(cacheDir, CACHE_DIR).walkTopDown().filter { it.isFile }.toList()
-        var total = files.sumOf { it.length() }
-        if (total <= MAX_CACHE_BYTES) return
-        for (file in files.sortedBy { it.lastModified() }) {
-            if (total <= MAX_CACHE_BYTES) break
-            total -= file.length()
-            file.delete()
-        }
-    }
 }

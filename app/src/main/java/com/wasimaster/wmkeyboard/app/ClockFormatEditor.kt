@@ -64,56 +64,6 @@ private fun clockFormatExample(context: Context, config: ClockConfig, choice: St
     )
 }
 
-/** The user's own formats: tap one to change it, or add another. */
-@Composable
-internal fun ClockFormatsDialog(onDismiss: () -> Unit) {
-    val context = LocalContext.current
-    val config by ClockPrefs.state(context).collectAsState()
-    // The format being edited; empty while a new one is being written.
-    var editing by remember { mutableStateOf<String?>(null) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.clock_own_formats_title)) },
-        text = {
-            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
-                if (config.customFormats.isEmpty()) Text(stringResource(R.string.clock_own_formats_empty))
-                config.customFormats.forEach { template ->
-                    WmRow(
-                        title = clockTemplateLabel(template),
-                        subtitle = clockFormatExample(context, config, template),
-                        onClick = { editing = template },
-                    )
-                }
-            }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(CommonR.string.common_done)) } },
-        dismissButton = {
-            TextButton(
-                onClick = { editing = "" },
-                enabled = config.customFormats.size < ClockConfig.MAX_CUSTOM_FORMATS,
-            ) { Text(stringResource(CommonR.string.common_add)) }
-        },
-    )
-    editing?.let { template ->
-        val old = template.ifEmpty { null }
-        ClockFormatEditorDialog(
-            initial = template,
-            onDismiss = { editing = null },
-            onDelete = if (old == null) {
-                null
-            } else {
-                {
-                    ClockPrefs.update(context) { it.withCustomFormat(old, null) }
-                    editing = null
-                }
-            },
-        ) { new ->
-            ClockPrefs.update(context) { it.withCustomFormat(old, new) }
-            editing = null
-        }
-    }
-}
-
 /** The pieces the editor offers as chips. `{date:…}` is typed by hand; the field's hint says how. */
 private val TOKEN_LABELS: List<Pair<ClockTemplate.Token, Int>> = listOf(
     ClockTemplate.Token.TIME to ImeR.string.ime_clock_format_time,

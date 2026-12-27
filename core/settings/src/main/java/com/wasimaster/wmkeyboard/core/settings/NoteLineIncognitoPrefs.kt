@@ -15,7 +15,4 @@ internal object NoteLineIncognitoPrefs {
     /** [SmartChipSettings.noteLineClipsInIncognito] as stored, or null when it never was. */
     fun clips(p: Preferences): Boolean? = p[CLIPS]
 
-    fun setClips(p: MutablePreferences, value: Boolean) {
-        p[CLIPS] = value
-    }
 }

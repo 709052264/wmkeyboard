@@ -120,26 +120,6 @@ class StickerPackStore(private var baseDir: File?) {
         /** File name for a sticker; derived, never taken from untrusted input. */
         fun fileNameFor(id: String, mime: String): String = "$id.${MediaMime.extension(mime)}"
 
-        /**
-         * The name an edited sticker's file takes: `s1a2b3c4.webp`, then
-         * `s1a2b3c4_1.webp`, `_2`, and so on.
-         *
-         * An edit must not reuse the name. Both the settings grid and the
-         * keyboard's sticker panel load these files through one shared image
-         * loader with a memory cache and a disk cache, both keyed on the path
-         * — so writing new bytes to the old path leaves the old picture on
-         * screen in two places until something evicts it. A new name is
-         * self-invalidating everywhere at once, and it still derives from the
-         * id and the MIME rather than from anything a user supplied.
-         */
-        fun nextFileName(current: String, id: String, mime: String): String {
-            val extension = MediaMime.extension(mime)
-            val stem = current.substringBeforeLast('.', current)
-            val generation = stem.removePrefix(id).let { suffix ->
-                if (suffix.startsWith("_")) suffix.drop(1).toIntOrNull() ?: 0 else 0
-            }
-            return "${id}_${generation + 1}.$extension"
-        }
     }
 
     // ---- reading -------------------------------------------------------
@@ -153,9 +133,6 @@ class StickerPackStore(private var baseDir: File?) {
     @Synchronized
     fun isEmpty(): Boolean = packs.isEmpty()
 
-    @Synchronized
-    fun totalStickers(): Int = packs.sumOf { it.stickers.size }
-
     /** Absolute file backing [sticker] in [packId]. */
     fun fileFor(packId: String, sticker: CustomSticker): File? =
         baseDir?.let { File(File(it, packId), sticker.fileName) }
@@ -166,44 +143,10 @@ class StickerPackStore(private var baseDir: File?) {
     fun originalsDir(): File? = baseDir?.let { File(it, ORIGINALS_DIR) }
 
     /**
-     * The picture [stickerId] was made from, or null when none was kept — a
-     * sticker imported from a pack file, saved from a provider, or added
-     * before this app version.
-     */
-    fun originalFor(stickerId: String): File? =
-        originalsDir()?.let { File(it, "$stickerId.webp") }?.takeIf { it.isFile }
-
-    /**
      * The mask a kept edit erased with, or null when that edit erased nothing.
      */
     fun maskFor(stickerId: String): File? =
         originalsDir()?.let { File(it, "$stickerId.mask.png") }?.takeIf { it.isFile }
-
-    /**
-     * The edit [stickerId] was last saved with, or null when none was kept.
-     * A file that no longer parses is treated as none: a stale edit is worth
-     * less than the picture, and the picture is a separate file.
-     */
-    fun editStateFor(stickerId: String): StickerEditState? {
-        val file = originalsDir()?.let { File(it, "$stickerId.json") } ?: return null
-        if (!file.isFile) return null
-        return runCatching { json.decodeFromString<StickerEditState>(file.readText()) }.getOrNull()
-    }
-
-    /**
-     * Records how [stickerId] was edited, so opening it again resumes that
-     * edit. [maskPng] is the erased-parts mask, or null when nothing was
-     * erased; passing null deletes any mask kept before.
-     */
-    fun writeEditState(stickerId: String, state: StickerEditState, maskPng: ByteArray?) {
-        val dir = originalsDir() ?: return
-        runCatching {
-            dir.mkdirs()
-            writeAtomically(File(dir, "$stickerId.json"), json.encodeToString(state).toByteArray())
-            val mask = File(dir, "$stickerId.mask.png")
-            if (maskPng == null) mask.delete() else writeAtomically(mask, maskPng)
-        }
-    }
 
     /**
      * Keeps [bytes] as the original behind [stickerId]. Failing to write one
@@ -352,16 +295,6 @@ class StickerPackStore(private var baseDir: File?) {
         baseDir?.let { File(it, packId).apply { mkdirs() } }
 
     @Synchronized
-    fun renamePack(packId: String, name: String) {
-        val index = packs.indexOfFirst { it.id == packId }
-        if (index < 0) return
-        val trimmed = name.trim().ifBlank { return }
-        if (trimmed == packs[index].name) return
-        packs[index] = packs[index].copy(name = uniqueName(trimmed, exceptId = packId))
-        save()
-    }
-
-    @Synchronized
     fun deletePack(packId: String) {
         val gone = packs.filter { it.id == packId }
         if (!packs.removeAll { it.id == packId }) return
@@ -370,16 +303,6 @@ class StickerPackStore(private var baseDir: File?) {
         // With no pack to go back to, there is no Undo left to keep files for.
         detached.filter { it.packId == packId }.forEach { deleteKept(it.sticker.id) }
         detached.removeAll { it.packId == packId }
-        save()
-    }
-
-    @Synchronized
-    fun reorderPacks(order: List<String>) {
-        val byId = packs.associateBy { it.id }
-        val reordered = order.mapNotNull { byId[it] } + packs.filter { it.id !in order }
-        if (reordered.size != packs.size) return
-        packs.clear()
-        packs.addAll(reordered)
         save()
     }
 
@@ -438,74 +361,6 @@ class StickerPackStore(private var baseDir: File?) {
         return StickerAddResult.Added(sticker)
     }
 
-    /**
-     * Replaces the image behind [stickerId] with an edited one, keeping the
-     * sticker's id, its search words, when it was added and where it sits in
-     * the pack. Its shape comes from [processed] — the editor always emits a
-     * square still, and the manifest has to say so.
-     *
-     * The file is written under a new name and the old one deleted; see
-     * [nextFileName] for why. A delete that fails leaves a file the manifest
-     * does not name, which [reconcile] sweeps on the next load.
-     *
-     * The first edit of a sticker with no kept original promotes the picture
-     * it is about to replace: an edit is destructive, and the state before it
-     * is the best starting point still available. Later edits leave that first
-     * original alone, so erasing a background twice cannot eat the photo.
-     *
-     * [original], when given, replaces the kept original outright: the editor
-     * passes the picture it upscaled, which is the sticker's source from then on.
-     */
-    @Synchronized
-    fun replaceStickerImage(
-        packId: String,
-        stickerId: String,
-        processed: ProcessedSticker,
-        original: ByteArray? = null,
-    ): StickerAddResult {
-        val index = packs.indexOfFirst { it.id == packId }
-        if (index < 0) return StickerAddResult.PackMissing
-        val stickers = packs[index].stickers.toMutableList()
-        val at = stickers.indexOfFirst { it.id == stickerId }
-        if (at < 0) return StickerAddResult.PackMissing
-        val dir = packDir(packId) ?: return StickerAddResult.WriteFailed
-        val previous = stickers[at]
-        if (original != null) {
-            writeOriginal(stickerId, original)
-        } else if (!previous.animated && originalFor(stickerId) == null) {
-            runCatching { File(dir, previous.fileName).readBytes() }
-                .getOrNull()
-                ?.let { writeOriginal(stickerId, it) }
-        }
-        val fileName = nextFileName(previous.fileName, previous.id, processed.mime)
-        val written = runCatching {
-            val part = File(dir, "$fileName.part")
-            part.writeBytes(processed.bytes)
-            val target = File(dir, fileName)
-            if (!part.renameTo(target)) {
-                target.delete()
-                if (!part.renameTo(target)) {
-                    part.delete()
-                    return@runCatching false
-                }
-            }
-            true
-        }.getOrDefault(false)
-        if (!written) return StickerAddResult.WriteFailed
-
-        if (previous.fileName != fileName) File(dir, previous.fileName).delete()
-        val sticker = previous.copy(
-            fileName = fileName,
-            mime = processed.mime,
-            animated = processed.animated,
-            aspectRatio = processed.aspectRatio,
-        )
-        stickers[at] = sticker
-        packs[index] = packs[index].copy(stickers = stickers)
-        save()
-        return StickerAddResult.Added(sticker)
-    }
-
     @Synchronized
     fun removeSticker(packId: String, stickerId: String) {
         val index = packs.indexOfFirst { it.id == packId }
@@ -515,26 +370,6 @@ class StickerPackStore(private var baseDir: File?) {
         fileFor(packId, sticker)?.delete()
         deleteKept(stickerId)
         save()
-    }
-
-    /**
-     * Removes every sticker of [stickerIds] from [packId] in one go (#965),
-     * with one manifest write rather than one per sticker. Returns how many
-     * were removed.
-     */
-    @Synchronized
-    fun removeStickers(packId: String, stickerIds: Set<String>): Int {
-        val index = packs.indexOfFirst { it.id == packId }
-        if (index < 0 || stickerIds.isEmpty()) return 0
-        val (gone, kept) = packs[index].stickers.partition { it.id in stickerIds }
-        if (gone.isEmpty()) return 0
-        packs[index] = packs[index].copy(stickers = kept)
-        for (sticker in gone) {
-            fileFor(packId, sticker)?.delete()
-            deleteKept(sticker.id)
-        }
-        save()
-        return gone.size
     }
 
     /**
@@ -616,18 +451,6 @@ class StickerPackStore(private var baseDir: File?) {
     private fun holds(stickerId: String): Boolean =
         packs.any { pack -> pack.stickers.any { it.id == stickerId } }
 
-    @Synchronized
-    fun updateSticker(packId: String, stickerId: String, name: String, keywords: List<String>) {
-        val index = packs.indexOfFirst { it.id == packId }
-        if (index < 0) return
-        val stickers = packs[index].stickers.toMutableList()
-        val at = stickers.indexOfFirst { it.id == stickerId }
-        if (at < 0) return
-        stickers[at] = stickers[at].copy(name = name.trim(), keywords = keywords)
-        packs[index] = packs[index].copy(stickers = stickers)
-        save()
-    }
-
     /**
      * Moves [stickerId] to the end of [toPackId], carrying its file across.
      * Ending between the file and the manifest loses nothing: the next load
@@ -659,16 +482,6 @@ class StickerPackStore(private var baseDir: File?) {
     private fun carryFile(source: File, target: File): Boolean = runCatching {
         source.renameTo(target) || (source.copyTo(target, overwrite = true).exists() && source.delete())
     }.getOrDefault(false)
-
-    /**
-     * Moves [stickerIds] to the end of [toPackId], in the order they sit in now.
-     * Returns how many went, which is short only when that pack fills (#1061).
-     */
-    @Synchronized
-    fun moveStickers(fromPackId: String, stickerIds: Set<String>, toPackId: String): Int =
-        pack(fromPackId)?.stickers.orEmpty()
-            .filter { it.id in stickerIds }
-            .count { moveSticker(fromPackId, it.id, toPackId) }
 
     /**
      * Copies [stickerIds] to the end of [toPackId], each with an id and a file of
@@ -707,21 +520,6 @@ class StickerPackStore(private var baseDir: File?) {
         val copy = sticker.copy(id = id, fileName = fileName, addedAt = now)
         packs[index] = packs[index].copy(stickers = packs[index].stickers + copy)
         return true
-    }
-
-    /** Moves a sticker within its pack by [delta] positions. */
-    @Synchronized
-    fun reorderSticker(packId: String, stickerId: String, delta: Int) {
-        val index = packs.indexOfFirst { it.id == packId }
-        if (index < 0 || delta == 0) return
-        val stickers = packs[index].stickers.toMutableList()
-        val at = stickers.indexOfFirst { it.id == stickerId }
-        if (at < 0) return
-        val to = (at + delta).coerceIn(0, stickers.size - 1)
-        if (to == at) return
-        stickers.add(to, stickers.removeAt(at))
-        packs[index] = packs[index].copy(stickers = stickers)
-        save()
     }
 
     // ---- persistence ---------------------------------------------------

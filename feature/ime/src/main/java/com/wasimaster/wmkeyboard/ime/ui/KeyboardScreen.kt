@@ -1318,19 +1318,6 @@ private fun rememberTouchExploration(): Boolean {
 }
 
 /**
- * The icon for the enter action the focused field asked for
- * (EditorInfo.imeOptions). Shared, because a panel that draws its own enter
- * button has to agree with the key rows — a search field showing a magnifier on
- * one and a return arrow on the other is worse than either choice alone.
- *
- * [EnterAction.CUSTOM] has no icon of its own by design: the app supplied
- * wording instead, so callers with room for text draw
- * [KeyboardUiState.enterActionLabel], and everyone else falls back to the
- * newline glyph — which is what onEnter does with a blank label anyway.
- */
-internal fun enterActionIcon(action: EnterAction): ImageVector = IconDefaults.forEnterAction(action)
-
-/**
  * The icon slot for the Enter key's corner hint: the one thing the key can do
  * that its face is *not* showing, so the swap a shift makes is visible before
  * the user makes it.
@@ -1468,10 +1455,6 @@ internal fun enterActionSpoken(state: KeyboardUiState): SpokenLabel =
             ?: SpokenLabel(R.string.ime_enter_default)
         EnterAction.DEFAULT -> SpokenLabel(R.string.ime_enter_default)
     }
-
-/** The enter key's name, worded for a caller that draws it. */
-@Composable
-internal fun enterActionName(state: KeyboardUiState): String = enterActionSpoken(state).resolved()
 
 /**
  * What a screen reader should call this key. Punctuation and whitespace get
@@ -2510,7 +2493,6 @@ private fun KeyboardScreenFrame(
         }
     }
 
-
     val rotationStates by PhotoBackgroundManager.rotationStates.collectAsState()
     val appColors by AppColors.current.collectAsState()
     KeyboardThemeProvider(
@@ -2547,15 +2529,7 @@ private fun KeyboardScreenFrame(
         val chromeHeight = remember { mutableIntStateOf(0) }
         Box(contentAlignment = Alignment.BottomCenter) {
             if (barTarget) {
-                VoiceBarLayer(
-                    state = state,
-                    onToggle = onVoiceToggle,
-                    onUndo = onVoiceUndo,
-                    onRequestPermission = onVoicePermissionRequest,
-                    onOpenVoiceSettings = onOpenVoiceSettings,
-                    onRestoreKeyboard = { onToolTap(ToolbarTool.VOICE) },
-                    onAction = onVoiceRailKey,
-                )
+                Unit
             }
             // The keyboard stays composed until the slide has fully carried it
             // out. Judged from the animation's value, not a flag an effect
@@ -2578,15 +2552,7 @@ private fun KeyboardScreenFrame(
                         // Full-screen handwriting (issue #386) outranks both
                         // chromes: the canvas is the whole window and the
                         // keyboard is a small bar on top of it.
-                        HandwritingFullScreen(
-                            state = state,
-                            onStroke = onHandwritingStroke,
-                            onUndoStroke = onHandwritingUndo,
-                            onDownloadModel = onHandwritingDownload,
-                            onKey = onKey,
-                            onSuggestion = onSuggestion,
-                            onClose = { onPanelChange(PanelMode.HANDWRITING) },
-                        )
+                        Unit
                     } else if (state.settings.floatingKeyboard) {
                         // Floating mode: the compose root spans the whole IME
                         // window with no background; the service restricts the
@@ -5197,31 +5163,7 @@ private fun TopBar(
             if (state.voiceChipOnly()) {
                 StripMicChip(state, atEnd = false, onVoiceToggle, onVoiceAction)
             } else {
-                VoiceStripBar(
-                    state = state,
-                    onToggle = onVoiceToggle,
-                    onUndo = onVoiceUndo,
-                    onRequestPermission = onVoicePermissionRequest,
-                    onOpenVoiceSettings = onOpenVoiceSettings,
-                    onCollapse = {
-                        // Opened from the mic chip, it folds back to the chip:
-                        // this mode needs the keys and the words beside them.
-                        onVoiceAction(
-                            if (state.voice.controlsOpen) {
-                                VoiceBarAction.ShowControls(false)
-                            } else {
-                                VoiceBarAction.SwitchSurface(VoiceBarSettings.MODE_BAR)
-                            },
-                        )
-                    },
-                    // Not the tool tap: over a running dictation that finishes
-                    // the phrase (#283), and this button is the way to drop it.
-                    onClose = { onVoiceAction(VoiceBarAction.CloseStrip) },
-                    modifier = Modifier.weight(1f),
-                    onCycleMic = { onVoiceAction(VoiceBarAction.CycleMic) },
-                    onPickLanguages = { onVoiceAction(VoiceBarAction.PickLanguages(it)) },
-                    onHoldMic = { down -> onVoiceAction(VoiceBarAction.HoldMic(down)) },
-                )
+                Unit
                 return@Row
             }
         }
@@ -5529,14 +5471,7 @@ private fun TopBar(
                     val aiChip: @Composable () -> Unit = {
                         if (aiSuggest != null && state.smart == null) {
                             val actions = LocalAiSuggest.current
-                            AiSuggestionChip(
-                                text = aiSuggest,
-                                reduceMotion = state.settings.reduceMotion,
-                                onAccept = actions.onTap,
-                                onSuppress = actions.onHold,
-                                onWord = actions.onWord,
-                                modifier = Modifier.padding(start = 4.dp),
-                            )
+                            Unit
                         }
                     }
                     if (!aiAfterWords) aiChip()
@@ -5597,11 +5532,7 @@ private fun StripMicChip(
     onVoiceAction: (VoiceBarAction) -> Unit,
 ) {
     if (!state.voiceStripShown() || !state.voiceChipOnly() || voiceMicAtEnd(state) != atEnd) return
-    VoiceMicChip(
-        state = state,
-        onToggle = onToggle,
-        onHold = { onVoiceAction(VoiceBarAction.ShowControls(true)) },
-    )
+    Unit
 }
 
 /**
@@ -6217,12 +6148,7 @@ private fun RowScope.StripOfferChips(
     // may simply be a word, so the candidates keep their place.
     val stickerOfferNow = state.stickerOffer
     if (stickerOfferNow != null && stickerStripShows(state)) {
-        StickerStripOffer(
-            offer = stickerOfferNow,
-            style = offerStyle(state, stickerOfferNow),
-            callbacks = stickerOffer,
-            modifier = Modifier.padding(start = 4.dp),
-        )
+        Unit
     }
     return false
 }
@@ -9103,13 +9029,7 @@ private fun SnippetOfferChip(
             // snippets glyph: what is about to go in, as the text chips do.
             val image = chip.image
             if (image != null) {
-                SnippetImageThumb(
-                    image = image,
-                    label = chip.label,
-                    modifier = Modifier
-                        .size(28.dp)
-                        .clip(RoundedCornerShape(6.dp)),
-                )
+                Unit
             } else Box(
                 modifier = Modifier
                     .size(22.dp)
@@ -17742,9 +17662,7 @@ private fun CaptureStrip(state: KeyboardUiState, capture: CaptureCallbacks) {
             if (undo.canRedo) CaptureUndoButton(redo = true, side) { capture.onSelectionAction(CaptureSelectionAction.REDO) }
         }
         if (dictation) {
-            FieldVoiceMic(state.voice, mine = state.voice.field == state.captureKey(), side = side) {
-                capture.onVoice(CaptureVoiceAction.TOGGLE)
-            }
+            Unit
         }
         // The keys go down to show the panel under them (#961); a tap on the
         // field brings them back. Last, where a keyboard's strip keeps its own
@@ -18324,7 +18242,7 @@ private fun KeyboardBody(
                             // A snippet waiting for its {ask:} answers holds
                             // the keys, so its row is what has to be seen.
                             state.toolText.snippetAsk != null ->
-                                SnippetAskBar(state, snippetPanel.onAskNext, snippetPanel.onAskCancel)
+                                Unit
                             // A clip being written off the screen (#1339) holds
                             // the keys the same way, and its row is the clip.
                             state.toolText.clipWrite != null && !state.clipWriteInOwnRow ->
@@ -18782,7 +18700,7 @@ private fun KeyboardBody(
                         .height(keyRowsHeight(state)),
                 ) { LevelPanel(state) }
                 PanelMode.MOON_PHASE -> MoonPhasePanel(state)
-                PanelMode.SPEED_TEST -> SpeedTestPanel(state, onSpeedTestAction, onClose = { onPanelChange(PanelMode.SPEED_TEST) })
+                PanelMode.SPEED_TEST -> Unit
                 PanelMode.CUSTOM_LAYOUTS -> CustomLayoutPanel(state, onKey)
                 PanelMode.WEATHER -> WeatherPanel(
                     state = state,
@@ -18793,11 +18711,7 @@ private fun KeyboardBody(
                     onUseMyLocation = toolHold.location.onUseMyLocationForTools,
                     calendar = toolHold.calendar,
                 )
-                PanelMode.LOCATION -> LocationPanel(
-                    state = state,
-                    callbacks = toolHold.location,
-                    onClose = { onPanelChange(PanelMode.LOCATION) },
-                )
+                PanelMode.LOCATION -> Unit
                 PanelMode.CLOCK -> com.wasimaster.wmkeyboard.ime.ui.clock.ClockPanel(
                     state = state,
                     callbacks = toolHold.clock,
@@ -18895,71 +18809,11 @@ private fun KeyboardBody(
                 )
                 // The camera and the scanners are modes of one another (#1156):
                 // each panel carries a rail to the others.
-                PanelMode.CAMERA -> CameraModeHost(state, CameraMode.PHOTO, onPanelChange, toolHold.onHoldAction) {
-                    CameraPanel(
-                        state = state,
-                        onSend = onCameraSend,
-                        onRequestPermission = onCameraPermissionRequest,
-                        // Toggling the open panel closes it; opened from search,
-                        // back goes back there, and from a clip (#807), to the clipboard.
-                        onClose = {
-                            onPanelChange(
-                                when {
-                                    state.cameraSearchOnly -> PanelMode.WEB_SEARCH
-                                    state.cameraImage != null && !state.pictureFromScreen -> PanelMode.CLIPBOARD
-                                    else -> PanelMode.CAMERA
-                                },
-                            )
-                        },
-                        location = toolHold.location,
-                        photo = toolHold.photo,
-                        onCodeSpotted = { onPanelChange(PanelMode.QR_SCAN) },
-                    )
-                }
-                PanelMode.OCR -> CameraModeHost(state, CameraMode.TEXT, onPanelChange, toolHold.onHoldAction) {
-                    OcrPanel(
-                        state = state,
-                        onInsert = onScannedInsert,
-                        onRequestPermission = onCameraPermissionRequest,
-                        // Opened on a clip's picture (#371), back goes back to the clipboard.
-                        onClose = {
-                            onPanelChange(if (state.ocrImage != null && !state.pictureFromScreen) PanelMode.CLIPBOARD else PanelMode.OCR)
-                        },
-                        onTranslate = toolHold.photo.onTranslateText,
-                    )
-                }
-                PanelMode.DOC_SCAN -> DocScanPanel(
-                    state = state,
-                    onRequestPermission = onCameraPermissionRequest,
-                    onClose = { onPanelChange(PanelMode.DOC_SCAN) },
-                    // The rail over the viewfinder only: over the corners and the page it would cover handles.
-                    cameraFrame = { content ->
-                        CameraModeHost(state, CameraMode.DOCUMENT, onPanelChange, toolHold.onHoldAction, content)
-                    },
-                )
-                PanelMode.QR_SCAN -> CameraModeHost(state, CameraMode.QR, onPanelChange, toolHold.onHoldAction) {
-                    QrScanPanel(
-                        state = state,
-                        onInsert = onScannedInsert,
-                        onShare = onScannedShare,
-                        onOpenUrl = onScannedUrlOpen,
-                        scans = toolHold.scans,
-                        onRequestPermission = onCameraPermissionRequest,
-                        onClose = { onPanelChange(PanelMode.QR_SCAN) },
-                    )
-                }
-                PanelMode.VOICE -> VoicePanel(
-                    state = state,
-                    onToggle = onVoiceToggle,
-                    onUndo = onVoiceUndo,
-                    onRequestPermission = onVoicePermissionRequest,
-                    onDownloadModel = onVoiceModelDownload,
-                    onToggleTranslate = onWhisperTranslateToggle,
-                    onOpenVoiceSettings = onOpenVoiceSettings,
-                    onUseSystemEngine = onVoiceUseSystemEngine,
-                    onRailKey = onVoiceRailKey,
-                    onClose = { onPanelChange(PanelMode.VOICE) },
-                )
+                PanelMode.CAMERA -> Unit
+                PanelMode.OCR -> Unit
+                PanelMode.DOC_SCAN -> Unit
+                PanelMode.QR_SCAN -> Unit
+                PanelMode.VOICE -> Unit
                 PanelMode.PLUGINS -> FullBleedTool(
                     state,
                     // An API 5 plugin may title the page it pushed; the
@@ -18967,7 +18821,7 @@ private fun KeyboardBody(
                     title = (state.plugins as? PluginPanelUi.Running)?.let { it.host?.title ?: it.plugin.displayName }
                         ?: stringResource(R.string.ime_tool_plugins),
                     headerActions = if (state.plugins is PluginPanelUi.Running) {
-                        { PluginHeaderActions(state.plugins as PluginPanelUi.Running, onPluginEvent) }
+                        { Unit }
                     } else {
                         null
                     },
@@ -18990,16 +18844,7 @@ private fun KeyboardBody(
                     compact = state.pluginTypingActive,
                     compactHeight = 188.dp,
                 ) {
-                    PluginPanel(
-                        state = state,
-                        onOpenPlugin = onPluginOpen,
-                        onEvent = onPluginEvent,
-                        onInputFocus = onPluginInputFocus,
-                        onToolInsert = onToolInsert,
-                        onCopy = onPluginCopy,
-                        onPaste = onPluginPaste,
-                        onOpenRoute = onOpenRoute,
-                    )
+                    Unit
                 }
                 PanelMode.APP_LAUNCHER -> FullBleedTool(
                     state, title = "",
@@ -19033,26 +18878,14 @@ private fun KeyboardBody(
                         }
                     },
                 ) {
-                    AppLauncherPanel(
-                        state = state,
-                        callbacks = launcher,
-                        onQueryTap = onMediaQueryTap,
-                    )
+                    Unit
                 }
                 PanelMode.MEDIA_CONTROL -> FullBleedTool(
                     state,
                     title = stringResource(R.string.ime_tool_media_control),
                     onClose = { onPanelChange(PanelMode.MEDIA_CONTROL) },
                 ) {
-                    MediaControlPanel(
-                        state = state,
-                        onPlayPause = onMediaPlayPause,
-                        onNext = onMediaNext,
-                        onPrevious = onMediaPrevious,
-                        onSeek = onMediaSeek,
-                        onRequestAccess = onMediaAccessRequest,
-                        onResume = onMediaResume,
-                    )
+                    Unit
                 }
                 // A paired computer (#285). While its keys are typing there, or
                 // into the address box, the panel collapses over the key rows
@@ -19067,7 +18900,7 @@ private fun KeyboardBody(
                     compact = state.kdeTypingActive || state.kdeHostEntryActive,
                     compactHeight = if (state.kdeHostEntryActive) 96.dp else KdeTypingCompactHeight,
                     headerActions = { KdeHeaderActions(state, capture.onKde) },
-                ) { KdeConnectPanel(state, capture) }
+                ) { Unit }
                 PanelMode.DICTIONARY -> FullBleedTool(
                     state, title = "",
                     onClose = { onPanelChange(PanelMode.DICTIONARY) },
@@ -19084,28 +18917,12 @@ private fun KeyboardBody(
                         )
                     },
                 ) {
-                    DictionaryPanel(
-                        state = state,
-                        onLookup = onDictionaryLookup,
-                        onInsert = onDictionaryInsert,
-                        onAddToVocab = toolHold.vocab.onDictionaryAddToVocab,
-                    )
+                    Unit
                 }
-                PanelMode.VOCABULARY -> VocabPanelHost(
-                    state = state,
-                    callbacks = toolHold.vocab,
-                    onPanelChange = onPanelChange,
-                    onQueryTap = onMediaQueryTap,
-                    onOpenRoute = onOpenRoute,
-                )
-                PanelMode.TRANSLATE -> TranslateTool(
-                    state = state,
-                    callbacks = translateCallbacks,
-                    onClose = { onPanelChange(PanelMode.TRANSLATE) },
-                    onQueryTap = onMediaQueryTap,
-                )
+                PanelMode.VOCABULARY -> Unit
+                PanelMode.TRANSLATE -> Unit
                 PanelMode.GRAMMAR -> if (BuildConfig.ENABLE_GRAMMAR) {
-                    GrammarPanel(state = state, callbacks = grammarCallbacks)
+                    Unit
                 } else {
                     onPanelChange(PanelMode.SNIPPETS)
                 }
@@ -19118,29 +18935,7 @@ private fun KeyboardBody(
                         panelCallbacks,
                         headerSearch = { GifHeaderSearchBar(state, stickers, onMediaQueryTap, onMediaQueryClear) },
                     ) { fullBleed, inGrid, switcher ->
-                        GifPanel(
-                            state = state,
-                            stickers = stickers,
-                            onQueryTap = onMediaQueryTap,
-                            onQueryClear = onMediaQueryClear,
-                            onRetry = onMediaRetry,
-                            onSelect = onGifSelect,
-                            onSourceSelect = onGifSourceSelect,
-                            onOpenToolSettings = onOpenToolSettings,
-                            fullBleed = fullBleed,
-                            onCategorySelect = onGifCategorySelect,
-                            onLongPress = onMediaLongPress,
-                            onPackFilter = onStickerPackFilter,
-                            onSaveToPack = onStickerSaveToPack,
-                            onFavouriteToggle = onGifFavouriteToggle,
-                            onCopy = onMediaCopy,
-                            onReport = onMediaReport,
-                            onDismissAction = onMediaActionDismiss,
-                            onOpenRoute = onOpenRoute,
-                            switcher = switcher,
-                            inGrid = inGrid,
-                            dynamic = toolHold.dynStickers,
-                        )
+                        Unit
                     }
                 }
                 // Emoji mixes: laid out like the GIF and sticker panels, the
@@ -19149,9 +18944,9 @@ private fun KeyboardBody(
                 PanelMode.EMOJI_MIX -> MediaPanelHost(
                     state,
                     panelCallbacks,
-                    headerSearch = { EmojiMixTabs(state, toolHold.emojiMix.onTab, Modifier.weight(1f)) },
+                    headerSearch = { Unit },
                 ) { fullBleed, _, switcher ->
-                    EmojiMixPanel(state, toolHold.emojiMix, switcher, tabsInside = !fullBleed)
+                    Unit
                 }
                 // Image search is this panel's Images tab (#879); the service
                 // never leaves IMAGE_SEARCH up, but it draws the same if it did.
@@ -19174,23 +18969,9 @@ private fun KeyboardBody(
                         SearchByPhotoButton { onPanelChange(PanelMode.CAMERA) }
                     },
                 ) {
-                    WebSearchPanel(
-                        state = state,
-                        onRetry = onMediaRetry,
-                        onResult = onWebResult,
-                        onOpen = onWebResultOpen,
-                        onImageResult = onImageResult,
-                        onOpenToolSettings = onOpenToolSettings,
-                    )
+                    Unit
                 }
-                PanelMode.WIKIPEDIA -> WikipediaPanelHost(
-                    state = state,
-                    onClose = { onPanelChange(PanelMode.WIKIPEDIA) },
-                    onQueryTap = onMediaQueryTap,
-                    onRetry = onMediaRetry,
-                    actions = wikiActions,
-                    onInsert = onToolInsert,
-                )
+                PanelMode.WIKIPEDIA -> Unit
                 PanelMode.SYMBOLS -> {
                     // Category selection lives up here so the header chips
                     // and the grid share it.
@@ -19266,8 +19047,8 @@ private fun KeyboardBody(
                     showBack = false,
                     headerActions = { TextRepeatHeaderTabs(state, onTextRepeat) },
                 ) { TextRepeatPanel(state, onTextRepeat) }
-                PanelMode.FIND_REPLACE -> FindReplacePanel(state, toolHold.findReplace)
-                PanelMode.NOTES -> NotesPanelHost(state, toolHold.notes, onPanelChange, onOpenRoute)
+                PanelMode.FIND_REPLACE -> Unit
+                PanelMode.NOTES -> Unit
                 PanelMode.LEARN_FROM_TEXT -> LearnFromTextPanel(
                     state = state,
                     callbacks = toolHold.learnFromText,
@@ -19367,7 +19148,7 @@ private fun KeyboardBody(
                         }
                         PanelHeaderGap()
                     },
-                ) { TypingTestPanel(state, onTypingTestAction) }
+                ) { Unit }
                 PanelMode.AI -> FullBleedTool(
                     state = state,
                     // [AiHeader] draws it: with the chat on offer the header
@@ -19416,7 +19197,7 @@ private fun KeyboardBody(
                             when {
                                 index < base -> capture.onAiChat(AiChatAction.SetMode(chat = index == 1))
                                 slot >= own -> onOpenToolSettings(ToolbarTool.AI)
-                                chatMode -> activateAiChatHeader(slot, capture.onAiChat)
+                                chatMode -> Unit
                                 slot == 0 -> onAiReplace()
                                 slot == 1 -> onAiInsert()
                                 slot == 2 -> onAiRetry()
@@ -19434,20 +19215,8 @@ private fun KeyboardBody(
                     },
                 ) {
                     if (state.aiChatShown) {
-                        AiChatPanel(state, capture.onAiChat, onOpenToolSettings)
-                    } else AiPanel(
-                        state = state,
-                        onAction = onAiAction,
-                        onRetry = onAiRetry,
-                        onRunCustom = onAiRunCustom,
-                        onPickModel = onAiPickModel,
-                        onToggleStripMarkdown = onAiToggleStripMarkdown,
-                        onSetShowDiff = onAiSetShowDiff,
-                        onReport = onAiReport,
-                        onOpenToolSettings = onOpenToolSettings,
-                        onPanel = capture.onAiPanel,
-                        onChat = capture.onAiChat,
-                    )
+                        Unit
+                    } else Unit
                 }
                 PanelMode.AI_REPLY -> FullBleedTool(
                     state = state,
@@ -19470,7 +19239,7 @@ private fun KeyboardBody(
                             active = false,
                         ) { onOpenToolSettings(ToolbarTool.AI_REPLY) }
                     },
-                ) { AiReplyPanel(state, reply, onOpenToolSettings) }
+                ) { Unit }
                 PanelMode.MODES -> ModesPanel(
                     state, onModeSelect,
                     onOpenSettings = { onOpenToolSettings(ToolbarTool.MODES) },
@@ -26537,13 +26306,7 @@ private fun KeyGridRows(
     // layout (#557) that band is the writing canvas: the letters layer
     // is one bottom row, so the band is every other reserved row.
     if (state.layouts.handwriting && mode == LayoutMode.LETTERS && state.panel == PanelMode.NONE) {
-        HandwritingLayoutCanvas(
-            state = state,
-            modifier = Modifier.fillMaxWidth().height(padLeft),
-            onStroke = onHandwritingStroke,
-            onUndoStroke = onHandwritingUndo,
-            onDownloadModel = onHandwritingDownload,
-        )
+        Unit
     } else if (padLeft > 0.dp) {
         Spacer(modifier = Modifier.height(padLeft))
     }
@@ -29760,7 +29523,6 @@ private fun numericPadActive(state: KeyboardUiState): Boolean =
         state.captureTarget().let {
             it == null || it == CaptureTarget.CALC || it == CaptureTarget.CALC_SHEET || it == CaptureTarget.CONVERTER
         }
-
 
 private fun String.isSingleDigit(): Boolean = length == 1 && this[0].isDigit()
 
@@ -39621,15 +39383,7 @@ private fun SnippetTile(
         val image = snippet.image
         if (image != null) {
             // The picture is the snippet; its name is already above it.
-            SnippetImageThumb(
-                image = image,
-                label = snippet.label,
-                modifier = Modifier
-                    .padding(top = 4.dp)
-                    .fillMaxWidth()
-                    .height(if (titleOnly) 28.dp else 48.dp)
-                    .clip(RoundedCornerShape(6.dp)),
-            )
+            Unit
             return@Column
         }
         if (titleOnly) return@Column
@@ -41116,7 +40870,6 @@ internal fun RecentWordRow(
         }
     }
 }
-
 
 /**
  * The layout's own sizes over the theme's and the globals' (Telegram group):

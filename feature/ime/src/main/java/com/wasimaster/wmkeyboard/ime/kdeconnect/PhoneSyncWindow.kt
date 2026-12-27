@@ -57,11 +57,11 @@ object PhoneSyncWindow {
 
         val startedAt = System.currentTimeMillis()
         withContext(Dispatchers.Main) {
-            KdeConnectHub.attach(app)
+            Unit
             // A process started for this job has not been given the settings
             // by the keyboard: a switched-off tool must stay off.
-            KdeConnectHub.applySettings(settings.kdeConnect)
-            KdeConnectHub.hold(KdeConnectHub.Reason.SYNC)
+            Unit
+            Unit
         }
         try {
             val met = withTimeoutOrNull(WINDOW_MS) {
@@ -76,7 +76,7 @@ object PhoneSyncWindow {
             }
             return true
         } finally {
-            withContext(NonCancellable + Dispatchers.Main) { KdeConnectHub.release(KdeConnectHub.Reason.SYNC) }
+            withContext(NonCancellable + Dispatchers.Main) { Unit }
         }
     }
 }

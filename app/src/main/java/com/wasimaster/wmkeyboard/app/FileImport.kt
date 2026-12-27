@@ -1395,7 +1395,7 @@ internal fun ImportFileDialog(
         // A sticker pack, the app's own or a WhatsApp one, opens on a page of
         // its stickers to tick before any of them is converted (#965).
         if (state == WMFileTypes.Opened.Stickers || state is WMFileTypes.Opened.WhatsAppStickers) {
-            StickerFileImport(uri) { report -> if (report == null) onClose() else message = report }
+            Unit
             return
         }
 

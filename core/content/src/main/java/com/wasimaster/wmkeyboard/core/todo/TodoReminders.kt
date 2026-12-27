@@ -66,27 +66,6 @@ object TodoReminders {
         if (!set) runCatching { am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, wake) }
     }
 
-    /** [rearm] on a thread of its own, for the panel and the settings after a change. */
-    fun requestRearm(context: Context) {
-        val app = context.applicationContext
-        thread(name = "todo-reminders", isDaemon = true) {
-            runCatching { rearm(app) }.onFailure { DebugLog.e(TAG, "re-arm failed", it) }
-        }
-    }
-
-    /**
-     * Shows what came due while nothing was running, then re-arms. From a cold
-     * process start and from the unlock. Free for anyone with no list.
-     */
-    fun rearmOnStart(context: Context) {
-        val app = context.applicationContext
-        if (!DirectBoot.isUserUnlocked(app) || !file(app).isFile) return
-        thread(name = "todo-reminders", isDaemon = true) {
-            runCatching { onWake(app, System.currentTimeMillis()) }
-                .onFailure { DebugLog.e(TAG, "re-arm at start failed", it) }
-        }
-    }
-
     /** The wake-up fired: show every reminder since the last one, then register the next. */
     fun onWake(context: Context, now: Long) {
         val app = context.applicationContext

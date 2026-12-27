@@ -194,8 +194,6 @@ data class NotesPanelUi(
     /** The open note, as the list currently has it, or null when it is not in view. */
     fun openNote(): Note? = open?.let { id -> items.firstOrNull { it.id == id } }
 
-    /** Whether the open note's body is past what the keyboard's editor takes. */
-    fun openTooLong(): Boolean = (openNote()?.body?.length ?: 0) > NoteEdit.EDITOR_MAX_LENGTH
 }
 
 /** The Markdown the editor's helper row inserts around the caret. */
@@ -514,9 +512,6 @@ object NotesLogic {
         }
         return offset
     }
-
-    /** The source line of the block a reader tapped, read off the block itself. */
-    fun blockLine(block: AiMarkdownBlocks.Block): Int = block.line
 
     private fun wrap(text: CaretText, marker: String): CaretText {
         if (!text.hasSelection) {

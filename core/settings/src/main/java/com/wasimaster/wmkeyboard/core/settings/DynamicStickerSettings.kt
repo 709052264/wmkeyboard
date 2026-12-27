@@ -123,8 +123,6 @@ private val feedJson = Json {
 }
 private val feedListSerializer = ListSerializer(DynStickerFeed.serializer())
 
-fun encodeDynStickerFeeds(feeds: List<DynStickerFeed>): String = feedJson.encodeToString(feedListSerializer, feeds)
-
 fun decodeDynStickerFeeds(raw: String?): List<DynStickerFeed> {
     if (raw.isNullOrBlank()) return emptyList()
     return runCatching { feedJson.decodeFromString(feedListSerializer, raw) }.getOrDefault(emptyList())

@@ -106,7 +106,5 @@ class MusicHistory internal constructor(private val file: File?) {
         internal fun fileFor(context: Context): File =
             File(rootDir(context.applicationContext.filesDir), FILE_NAME)
 
-        /** For tests: a history with no file behind it. */
-        fun inMemory(): MusicHistory = MusicHistory(null)
     }
 }

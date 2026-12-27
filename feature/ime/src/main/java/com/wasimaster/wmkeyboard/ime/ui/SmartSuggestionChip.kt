@@ -101,7 +101,7 @@ internal fun SmartSuggestionChip(
     val spot = hit.noteLine
     var picking by remember(spot, hit.query, hit.replaceSpan) { mutableStateOf(false) }
     if (picking && spot != null) {
-        NoteLinePicker(spot, modifier, onClose = { picking = false })
+        Unit
         return
     }
     val sum = hit.sum

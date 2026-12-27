@@ -30,9 +30,6 @@ object DynPackFile {
     const val MIME = "application/zip"
     const val MANIFEST = "pack.json"
 
-    /** The feed index format: a list of packs to download. */
-    const val FEED_FORMAT = "wmkeyboard-dynstickers-feed"
-
     @Serializable
     data class Manifest(
         val format: String = FORMAT,
@@ -141,92 +138,3 @@ object FontsXml {
     private val FONT = Regex("<font[^>]*>([^<]*)</font>")
 }
 
-/**
- * A feed link's index: where a pack (or several) is downloaded from.
- *
- * Two shapes are read. Ours, `{"format": "wmkeyboard-dynstickers-feed",
- * "name": …, "packs": [{"id", "name", "url", "version", "sha256", "size"}]}`,
- * points at `.wmdynstickers` files. The other is the manifest some template
- * sets are published with: `base_download_url` plus `packs[]` of zips
- * (`download_urls`, `md5_checksum`, `size`, `label`), one holding the
- * documents and one the fonts; its zips are assembled into a single pack.
- */
-object TemplateFeed {
-
-    /** One file to download. [checksum] is hex; [algorithm] "SHA-256" or "MD5", or null when unpinned. */
-    data class Download(
-        val url: String,
-        val name: String,
-        val label: String,
-        val checksum: String?,
-        val algorithm: String?,
-        val size: Long,
-    )
-
-    /** What a feed index lists. [assembled] means every download is a part of one pack, not a pack each. */
-    data class Index(
-        val name: String,
-        val version: String,
-        val downloads: List<Download>,
-        val assembled: Boolean,
-    )
-
-    fun parse(text: String, indexUrl: String): Index? =
-        runCatching { parseOrThrow(text, indexUrl) }.getOrNull()?.takeIf { it.downloads.isNotEmpty() }
-
-    private fun parseOrThrow(text: String, indexUrl: String): Index? {
-        val root = DynPackFile.json.parseToJsonElement(text) as? kotlinx.serialization.json.JsonObject ?: return null
-        val format = (root["format"] as? kotlinx.serialization.json.JsonPrimitive)?.content
-        val packs = root["packs"] as? kotlinx.serialization.json.JsonArray ?: return null
-        if (format == DynPackFile.FEED_FORMAT) {
-            val downloads = packs.mapNotNull { element ->
-                val pack = element as? kotlinx.serialization.json.JsonObject ?: return@mapNotNull null
-                val url = pack.str("url") ?: return@mapNotNull null
-                Download(
-                    url = resolveUrl(indexUrl, url) ?: return@mapNotNull null,
-                    name = pack.str("name") ?: pack.str("id").orEmpty(),
-                    label = pack.str("id").orEmpty(),
-                    checksum = pack.str("sha256"),
-                    algorithm = pack.str("sha256")?.let { "SHA-256" },
-                    size = pack.long("size"),
-                )
-            }
-            return Index(root.str("name").orEmpty(), root.str("version").orEmpty(), downloads, assembled = false)
-        }
-        val base = root.str("base_download_url") ?: return null
-        val downloads = packs.mapNotNull { element ->
-            val pack = element as? kotlinx.serialization.json.JsonObject ?: return@mapNotNull null
-            val first = (pack["download_urls"] as? kotlinx.serialization.json.JsonArray)
-                ?.firstNotNullOfOrNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }
-                ?: return@mapNotNull null
-            val md5 = pack.str("md5_checksum")
-            Download(
-                url = resolveUrl(base.trimEnd('/') + "/", first) ?: return@mapNotNull null,
-                name = pack.str("label") ?: first.substringAfterLast('/'),
-                label = pack.str("label").orEmpty(),
-                checksum = md5,
-                algorithm = md5?.let { "MD5" },
-                size = pack.long("compressed_size").takeIf { it > 0 } ?: pack.long("size"),
-            )
-        }
-        // The version is the dated folder the files sit in, when there is one.
-        val version = downloads.firstOrNull()?.url?.substringBeforeLast('/')?.substringAfterLast('/').orEmpty()
-        return Index("", version, downloads, assembled = true)
-    }
-
-    /**
-     * [path] against [base], https only. A feed is untrusted, so a link that
-     * would download over plain http, or from a `file:`/`content:` address,
-     * is dropped.
-     */
-    fun resolveUrl(base: String, path: String): String? {
-        val absolute = runCatching { java.net.URI(base).resolve(path.trim()).toString() }.getOrNull() ?: return null
-        return absolute.takeIf { it.startsWith("https://") }
-    }
-
-    private fun kotlinx.serialization.json.JsonObject.str(key: String): String? =
-        (this[key] as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { it.isString }?.content
-
-    private fun kotlinx.serialization.json.JsonObject.long(key: String): Long =
-        (this[key] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toLongOrNull() ?: 0L
-}

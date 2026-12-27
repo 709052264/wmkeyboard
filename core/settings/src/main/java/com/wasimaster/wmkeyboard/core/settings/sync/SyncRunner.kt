@@ -111,7 +111,6 @@ object SyncRunner {
         return skipped
     }
 
-
     /** Whether the active network costs data; true with none, which is no Wi-Fi either. */
     private fun onMeteredNetwork(context: Context): Boolean {
         val cm = context.getSystemService(android.net.ConnectivityManager::class.java) ?: return true

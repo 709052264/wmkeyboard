@@ -182,9 +182,6 @@ object HandwritingModels {
         }.onSuccess { loaded = it }.getOrNull()
     }
 
-    /** Recogniser side of the same runtime; null while the module is missing. */
-    internal fun runtimeForRecognition(): InkRuntime? = runtime()
-
     /**
      * The gate of the library that reads [tag]'s writing: zinnia's, MNN's
      * (PaddleOCR's reader runs on the sticker generator's runtime) or ML
@@ -329,14 +326,6 @@ object HandwritingModels {
         InkOcrModels.isTag(tag) -> InkOcrModels.displayName(tag)
         else -> languageForTag(tag)?.displayName ?: tag
     }
-
-    /**
-     * Whether a word written with [tag] gets a capital at the start of a
-     * sentence: English through ML Kit, and every script with capitals
-     * through PaddleOCR. Other ML Kit models are left as they read.
-     */
-    fun capitalizesSentences(tag: String): Boolean =
-        tag == "en-US" || InkOcrModels.packFor(tag)?.cased == true
 
     private fun languageForTag(tag: String): LanguageDef? {
         val subtag = tag.substringBefore('-')
@@ -548,72 +537,3 @@ object HandwritingModels {
 
 data class HandwritingLanguage(val tag: String, val displayName: String)
 
-/**
- * A recognizer for the active language. Holds one recognizer at a time, ML
- * Kit's, zinnia's or PaddleOCR's; switching languages closes the old one.
- * All calls are main-thread safe — ML Kit runs recognition on its own
- * executor, the other two on the default dispatcher.
- */
-class HandwritingRecognizerCache {
-
-    /**
-     * The keyboard's word lists, for PaddleOCR's reader to weigh its
-     * readings against ([InkOcrDecoder]); ML Kit and zinnia read without
-     * them. Null reads plainly.
-     */
-    @Volatile
-    var lexicon: InkLexicon? = null
-
-    private var recognizer: InkRuntime.Recognizer? = null
-    private var recognizerKey: String? = null
-
-    /** The open recogniser if it is [key]'s, else the one [open] gives in its place. */
-    private fun recognizerFor(key: String, open: () -> InkRuntime.Recognizer?): InkRuntime.Recognizer? {
-        if (recognizerKey == key) return recognizer
-        close()
-        recognizer = open() ?: return null
-        recognizerKey = key
-        return recognizer
-    }
-
-    /**
-     * Recognizes [strokes] as text. [preContext] is the text before the
-     * cursor (last ~20 chars) and [writingAreaWidth]/[writingAreaHeight]
-     * the canvas size in px — both improve accuracy (case, segmentation).
-     * Returns candidate texts, best first; empty when nothing is recognized.
-     * Throws when the model is missing or recognition fails.
-     */
-    suspend fun recognize(
-        tag: String,
-        strokes: List<HwStroke>,
-        preContext: String,
-        writingAreaWidth: Float,
-        writingAreaHeight: Float,
-        maxCandidates: Int = 4,
-    ): List<String> {
-        if (strokes.isEmpty()) return emptyList()
-        // Bracketed so the elvis covers every branch, not only the last.
-        val recognizer = (
-            if (ZinniaModels.isTag(tag)) {
-                val key = withContext(Dispatchers.IO) { ZinniaModels.openKey(tag) }
-                recognizerFor(key) { ZinniaModels.recognizer(tag) }
-            } else if (InkOcrModels.isTag(tag)) {
-                recognizerFor(tag) { InkOcrModels.recognizer(tag) }?.also { (it as? InkOcrRecognizer)?.lexicon = lexicon }
-            } else {
-                val engine = HandwritingModels.runtimeForRecognition() ?: error("Handwriting runtime is not here")
-                HandwritingModels.prepare(engine)
-                recognizerFor(tag) { engine.recognizer(tag) }
-            }
-            ) ?: error("No recognizer for $tag")
-        return recognizer.recognize(strokes, preContext, writingAreaWidth, writingAreaHeight)
-            .filter { it.isNotEmpty() }
-            .distinct()
-            .take(maxCandidates)
-    }
-
-    fun close() {
-        recognizer?.close()
-        recognizer = null
-        recognizerKey = null
-    }
-}

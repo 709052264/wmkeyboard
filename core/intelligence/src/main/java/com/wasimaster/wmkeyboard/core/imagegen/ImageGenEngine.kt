@@ -235,25 +235,6 @@ class ImageGenEngine internal constructor(private val context: Context) : Closea
             }.coerceAtLeast(1)
         }
 
-        /**
-         * How many pictures one tap draws by default on this phone: four on a
-         * flagship, two mid-range, one on a small phone, from its memory and
-         * cores; the NPU draws two (each is 20 steps there).
-         */
-        fun defaultVariants(context: Context, runtime: ImageRuntime): Int {
-            if (runtime == ImageRuntime.QNN) return 2
-            val memory = ActivityManager.MemoryInfo().also {
-                (context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(it)
-            }.totalMem
-            val gb = (memory / 1e9).roundToInt()
-            val cores = Runtime.getRuntime().availableProcessors()
-            return when {
-                gb >= 10 && cores >= 8 -> 4
-                gb >= 6 -> 2
-                else -> 1
-            }
-        }
-
         internal fun toBitmap(chw: FloatArray, size: Int): Bitmap {
             val plane = size * size
             val pixels = IntArray(plane) { i ->

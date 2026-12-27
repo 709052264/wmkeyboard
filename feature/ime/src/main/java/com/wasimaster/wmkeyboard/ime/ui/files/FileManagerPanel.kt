@@ -107,7 +107,7 @@ internal fun FileManagerPanel(
     var overflow by remember { mutableStateOf(false) }
     var selectionMenu by remember { mutableStateOf(false) }
 
-    DisposableEffect(Unit) { onDispose { trimGalleryImageMemory() } }
+    DisposableEffect(Unit) { onDispose { Unit } }
 
     val focusedRow = state.focusedIndex(FocusRegion.RESULTS)
     val searchMode = typing?.field == FilesTextField.SEARCH || ui.query != null

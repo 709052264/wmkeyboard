@@ -37,31 +37,10 @@ class VocabPrefs(context: Context) {
         return nowMillis - prefs.getLong(KEY_CHIP_LAST_MILLIS, 0L) >= minGapMillis
     }
 
-    fun recordChipShown(slot: Int, nowMillis: Long) {
-        val shows = if (prefs.getInt(KEY_CHIP_SLOT, 0) == slot) prefs.getInt(KEY_CHIP_SHOWS, 0) else 0
-        prefs.edit {
-            putInt(KEY_CHIP_SLOT, slot)
-            putInt(KEY_CHIP_SHOWS, shows + 1)
-            putLong(KEY_CHIP_LAST_MILLIS, nowMillis)
-        }
-    }
-
     /** The typed words that have already nudged on [day]. */
     fun nudgedOn(day: Int): Set<String> {
         if (prefs.getInt(KEY_NUDGED_DAY, 0) != day) return emptySet()
         return prefs.getStringSet(KEY_NUDGED_WORDS, null).orEmpty()
-    }
-
-    fun markNudged(day: Int, word: String) {
-        val current = if (prefs.getInt(KEY_NUDGED_DAY, 0) == day) {
-            prefs.getStringSet(KEY_NUDGED_WORDS, null).orEmpty()
-        } else {
-            emptySet()
-        }
-        prefs.edit {
-            putInt(KEY_NUDGED_DAY, day)
-            putStringSet(KEY_NUDGED_WORDS, current + word)
-        }
     }
 
     private companion object {

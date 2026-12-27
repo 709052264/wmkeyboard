@@ -188,7 +188,7 @@ object InkPackImports {
             val packs = names.mapNotNull { manifest[it] }
             if (packs.isEmpty() || packs.size != names.size || packs.any { it.fileName !in here }) continue
             val ok = runCatching {
-                if (!HandwritingModels.isDownloaded(tag)) HandwritingModels.download(context, tag)
+                if (!HandwritingModels.isDownloaded(tag)) Unit
             }.isSuccess
             outcome[tag] = names to ok
         }

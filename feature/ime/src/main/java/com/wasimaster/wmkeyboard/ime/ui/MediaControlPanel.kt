@@ -74,89 +74,6 @@ import kotlinx.coroutines.delay
 import com.wasimaster.wmkeyboard.core.ui.DisabledReason
 
 /**
- * Media-control tool: album art, track metadata, a seek bar and the play /
- * pause / skip transport for whatever app currently owns a media session —
- * the same thing the lock screen shows. The service owns the
- * [com.wasimaster.wmkeyboard.core.media.MediaControlManager]; this panel only
- * renders [KeyboardUiState.mediaControl] and reports taps.
- *
- * Reading another app's session needs a notification-listener grant, which
- * the panel checks itself (mirroring how [VoicePanel] checks the mic
- * permission) and prompts for when missing.
- */
-@Composable
-internal fun MediaControlPanel(
-    state: KeyboardUiState,
-    onPlayPause: () -> Unit,
-    onNext: () -> Unit,
-    onPrevious: () -> Unit,
-    onSeek: (Long) -> Unit,
-    onRequestAccess: () -> Unit,
-    onResume: () -> Unit,
-) {
-    val kb = LocalKbTheme.current
-    val context = LocalContext.current
-    val lifecycleOwner = LocalLifecycleOwner.current
-
-    var hasAccess by remember { mutableStateOf(hasNotificationAccess(context)) }
-    // The grant is toggled in system Settings, in another task; re-check when
-    // the keyboard comes back to the foreground, and re-bind the session then
-    // (the service could not start listening while access was still off).
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                hasAccess = hasNotificationAccess(context)
-                if (hasAccess) onResume()
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 12.dp, vertical = 6.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        val track = state.mediaControl
-        // The ring's one region: the grant button, or the transport. The seek
-        // bar stays touch-only. Activation honors canPrev/canNext, so Enter
-        // is never stronger than a tap on a dimmed button.
-        PanelFocusTarget(
-            panel = PanelMode.MEDIA_CONTROL,
-            region = FocusRegion.RESULTS,
-            count = when {
-                !hasAccess -> 1
-                track == null -> 0
-                else -> 3
-            },
-            columns = 3,
-        ) { index ->
-            val t = state.mediaControl
-            when {
-                !hasAccess -> onRequestAccess()
-                t == null -> Unit
-                index == 0 -> if (t.canPrev) onPrevious()
-                index == 1 -> onPlayPause()
-                index == 2 -> if (t.canNext) onNext()
-            }
-        }
-        val focused = state.focusedIndex(FocusRegion.RESULTS)
-        when {
-            !hasAccess -> AccessPrompt(kb, onRequestAccess, focused == 0)
-            track == null -> Notice(
-                kb,
-                Icons.Outlined.MusicNote,
-                stringResource(R.string.ime_media_control_empty_title),
-                stringResource(R.string.ime_media_control_empty_body),
-            )
-            else -> NowPlaying(kb, track, onPlayPause, onNext, onPrevious, onSeek, focused)
-        }
-    }
-}
-
-/**
  * One playing track, drawn: art, titles, seek bar, transport. Internal rather
  * than private because the KDE Connect panel draws a computer's player with it
  * too (#285) — a [MediaSnapshot] is plain data, and says nothing about where
@@ -462,45 +379,6 @@ private fun MediaButton(
 private const val ICON_SWAP_MS = 150
 private const val ICON_SWAP_OUT_MS = 100
 private const val ICON_SWAP_SCALE = 0.6f
-
-@Composable
-private fun AccessPrompt(kb: KbTheme, onRequestAccess: () -> Unit, focused: Boolean = false) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Icon(
-            Icons.Outlined.Notifications,
-            contentDescription = null,
-            tint = kb.secondaryText,
-            modifier = Modifier.size(34.dp),
-        )
-        Spacer(Modifier.height(8.dp))
-        Text(
-            stringResource(R.string.ime_media_control_access_body),
-            color = kb.secondaryText,
-            fontSize = 13.sp,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(horizontal = 20.dp),
-        )
-        Spacer(Modifier.height(12.dp))
-        Box(
-            modifier = Modifier
-                .clip(RoundedCornerShape(kb.keyRadiusDp.dp))
-                .background(kb.accent)
-                .focusRing(focused, RoundedCornerShape(kb.keyRadiusDp.dp))
-                .clickable { onRequestAccess() }
-                .padding(horizontal = 20.dp, vertical = 10.dp),
-        ) {
-            Text(
-                stringResource(R.string.ime_media_control_access_action),
-                color = maxContrastOn(kb.accent),
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Medium,
-            )
-        }
-    }
-}
 
 @Composable
 private fun Notice(

@@ -533,10 +533,10 @@ internal class HaController(
             HaAction.SignInFound -> signInToFound()
             HaAction.Retry -> {
                 haptic()
-                SmartHomeHub.refresh()
+                Unit
             }
             HaAction.OpenSettings -> openToolSettings()
-            is HaAction.OpenInHomeAssistant -> openInHomeAssistant(action.id)
+            is HaAction.OpenInHomeAssistant -> Unit
 
             HaAction.TextDone -> currentText()?.let(::onTextEnter) ?: endTextIfAny()
             HaAction.TextCancel -> {
@@ -632,7 +632,7 @@ internal class HaController(
         }
         scope.launch {
             try {
-                SmartHomeHub.callService(HomeRef.home(id), call)
+                Unit
                 _state.update { it.copy(lastError = null) }
             } catch (e: IOException) {
                 clearPending(id)
@@ -761,11 +761,6 @@ internal class HaController(
                 context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(HaAuth.authorizeUrl(base, state))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }
         }
-    }
-
-    private fun openInHomeAssistant(id: String?) {
-        val url = SmartHomeHub.webUrl(id) ?: return
-        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
 
     private fun undo() {

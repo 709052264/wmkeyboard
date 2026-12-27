@@ -67,7 +67,6 @@ object NoteFiles {
     private val TAGS_LINE by lazy { Regex("""^tags:\s*(.+)$""", RegexOption.IGNORE_CASE) }
     private val HEADING by lazy { Regex("""^#{1,6}\s+(.*?)(\s+#+\s*)?$""") }
     private val SLUG_KEEP by lazy { Regex("""[^\p{L}\p{N}]+""") }
-    private val OBSIDIAN_TAG_DROP by lazy { Regex("""[^\p{L}\p{N}_/-]+""") }
     private val FRONT_KEY by lazy { Regex("""^(\w+):\s*(.*)$""") }
     private val FRONT_ITEM by lazy { Regex("""^\s*-\s+(.+)$""") }
     private const val FRONT_DATE = "yyyy-MM-dd'T'HH:mm:ss"
@@ -88,38 +87,6 @@ object NoteFiles {
             out.append("Tags: ").append(note.tags.joinToString(", "))
         }
         out.append('\n')
-        return out.toString()
-    }
-
-    /**
-     * [note] for an Obsidian vault: tags and dates in front matter, the body as
-     * it is. Obsidian takes letters, digits, `_`, `-` and `/` in a tag, so a space
-     * in one becomes a dash; the app's own tag is unchanged.
-     */
-    fun toObsidian(note: Note): String = toObsidian(note, picture = null)
-
-    /**
-     * [toObsidian] with the note's pictures (#1586) pointed where [picture]
-     * says the vault keeps each one, by file name; an address it gives null
-     * for stays as the note has it.
-     */
-    fun toObsidian(note: Note, picture: ((String) -> String?)?): String {
-        if (picture != null) return toObsidianText(note.copy(body = NoteAttachments.relink(note.body, picture)))
-        return toObsidianText(note)
-    }
-
-    private fun toObsidianText(note: Note): String {
-        val out = StringBuilder("---\n")
-        val tags = note.tags.map { it.replace(OBSIDIAN_TAG_DROP, "-").trim('-') }.filter { it.isNotEmpty() }
-        if (tags.isNotEmpty()) {
-            out.append("tags:\n")
-            tags.forEach { out.append("  - ").append(it).append('\n') }
-        }
-        val dates = SimpleDateFormat(FRONT_DATE, Locale.ROOT)
-        if (note.createdAt > 0) out.append("created: ").append(dates.format(Date(note.createdAt))).append('\n')
-        if (note.updatedAt > 0) out.append("updated: ").append(dates.format(Date(note.updatedAt))).append('\n')
-        out.append("---\n\n")
-        out.append(toText(note.copy(tags = emptyList())))
         return out.toString()
     }
 
@@ -275,37 +242,6 @@ object NoteFiles {
             n++
         }
         return candidate
-    }
-
-    /**
-     * [notes] as one zip, one file each, named by [fileName]. As Markdown,
-     * the pictures the notes show (#1586) go along in an `attachments/`
-     * folder beside them, where the notes' own addresses point, when
-     * [attachment] finds their files; as plain text, the rich editor's tags
-     * are taken out and a picture is its description.
-     */
-    fun writeZip(notes: List<Note>, format: Format, out: OutputStream, attachment: ((String) -> File?)? = null) {
-        val taken = HashSet<String>()
-        ZipOutputStream(out).use { zip ->
-            for (note in notes) {
-                val entry = ZipEntry(fileName(note, format, taken))
-                if (note.updatedAt > 0) entry.time = note.updatedAt
-                zip.putNextEntry(entry)
-                val written = if (format == Format.TEXT) note.copy(body = NoteMarkup.strip(note.body)) else note
-                zip.write(toText(written).toByteArray())
-                zip.closeEntry()
-            }
-            if (format == Format.MARKDOWN && attachment != null) {
-                val names = notes.flatMapTo(sortedSetOf()) { NoteAttachments.referenced(it.body) }
-                for (name in names) {
-                    val file = attachment(name)?.takeIf { it.isFile && it.length() <= NoteAttachments.MAX_BYTES } ?: continue
-                    val bytes = runCatching { file.readBytes() }.getOrNull() ?: continue
-                    zip.putNextEntry(ZipEntry(NoteAttachments.URL_PREFIX + name).apply { time = file.lastModified() })
-                    zip.write(bytes)
-                    zip.closeEntry()
-                }
-            }
-        }
     }
 
     /**

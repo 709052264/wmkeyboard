@@ -233,15 +233,7 @@ private fun CropControls(editor: EditorUi, edit: PhotoEdit, pictureRatio: Float,
             act(GalleryAction.EditCommit(edit.mirroredOnce()))
         }
         Spacer(Modifier.width(10.dp))
-        GallerySlider(
-            value = edit.straighten,
-            range = -PhotoEdit.MAX_STRAIGHTEN..PhotoEdit.MAX_STRAIGHTEN,
-            twoWay = true,
-            description = stringResource(R.string.ime_gallery_crop_straighten),
-            modifier = Modifier.weight(1f),
-            onChange = { act(GalleryAction.EditPreview(edit.copy(straighten = it))) },
-            onDone = { act(GalleryAction.EditCommit(edit.copy(straighten = it))) },
-        )
+        Unit
         Spacer(Modifier.width(8.dp))
         Text(
             stringResource(R.string.ime_gallery_degrees, edit.straighten.roundToInt()),
@@ -280,25 +272,9 @@ private fun DrawControls(editor: EditorUi, act: (GalleryAction) -> Unit, onSizin
         } else {
             Spacer(Modifier.weight(1f))
         }
-        GallerySlider(
-            value = editor.brushSize,
-            range = MIN_BRUSH..MAX_BRUSH,
-            description = stringResource(R.string.ime_gallery_brush_size),
-            modifier = Modifier.width(110.dp).padding(end = 10.dp),
-            onChange = {
-                onSizing(true)
-                act(GalleryAction.BrushSize(it))
-            },
-            onDone = {
-                onSizing(false)
-                act(GalleryAction.BrushSize(it))
-            },
-        )
+        Unit
     }
 }
-
-private const val MIN_BRUSH = 0.004f
-private const val MAX_BRUSH = 0.05f
 
 private fun brushIcon(b: BrushKind): ImageVector = when (b) {
     BrushKind.PEN -> Icons.Outlined.Brush
@@ -456,15 +432,7 @@ private fun FilterControls(edit: PhotoEdit, source: Bitmap?, act: (GalleryAction
     }
     if (edit.filter != PhotoFilter.ORIGINAL) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            GallerySlider(
-                value = edit.filterAmount,
-                range = 0f..1f,
-                reset = 1f,
-                description = stringResource(R.string.ime_gallery_filter_strength),
-                modifier = Modifier.weight(1f),
-                onChange = { act(GalleryAction.EditPreview(edit.copy(filterAmount = it))) },
-                onDone = { act(GalleryAction.EditCommit(edit.copy(filterAmount = it))) },
-            )
+            Unit
             Spacer(Modifier.width(8.dp))
             Text(signedPercent(edit.filterAmount, false), color = OnPhoto, fontSize = 12.sp, modifier = Modifier.width(32.dp))
         }
@@ -593,15 +561,7 @@ private fun AdjustControls(editor: EditorUi, edit: PhotoEdit, act: (GalleryActio
     val k = editor.knob
     val twoWay = k.min < 0f
     Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-        GallerySlider(
-            value = edit.adjust.get(k),
-            range = k.min..1f,
-            twoWay = twoWay,
-            description = stringResource(knobLabel(k)),
-            modifier = Modifier.weight(1f),
-            onChange = { act(GalleryAction.EditPreview(edit.copy(adjust = edit.adjust.with(k, it)))) },
-            onDone = { act(GalleryAction.EditCommit(edit.copy(adjust = edit.adjust.with(k, it)))) },
-        )
+        Unit
         Spacer(Modifier.width(8.dp))
         Text(signedPercent(edit.adjust.get(k), twoWay), color = OnPhoto, fontSize = 12.sp, modifier = Modifier.width(36.dp))
     }

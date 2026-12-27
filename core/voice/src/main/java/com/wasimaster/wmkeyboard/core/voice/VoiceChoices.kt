@@ -36,9 +36,6 @@ object VoiceChoices {
     /** Gemini 3.5 Transcribe through the user's Gemini key (`GeminiTranscribe`). */
     const val GEMINI = "gemini"
 
-    /** The order engines are offered in, everywhere they are listed. */
-    val ENGINE_ORDER: List<String> = listOf(SYSTEM, WHISTLE, WHISPER) + EtEngine.entries.map { it.id } + SERVER + GEMINI
-
     /** The engines that run on the phone, in the order one stands in for a server: the quickest first. */
     val ON_DEVICE: List<String> = listOf(WHISTLE) + EtEngine.entries.map { it.id } + WHISPER
 

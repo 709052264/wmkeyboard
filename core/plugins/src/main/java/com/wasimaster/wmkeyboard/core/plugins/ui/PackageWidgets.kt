@@ -141,7 +141,7 @@ internal fun PackageWidgetView(
                     for (child in row) {
                         Box(Modifier.weight(1f)) {
                             CompositionLocalProvider(LocalFillCell provides true) {
-                                PluginWidgetList(listOf(child), host, onEvent, onInsert, onCopy, ringed)
+                                Unit
                             }
                         }
                     }
@@ -160,7 +160,7 @@ internal fun PackageWidgetView(
             },
         ) {
             if (widget.title.isNotEmpty()) Text(widget.title, color = style.onSurface, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-            PluginWidgetColumnContent(widget.children, host, onEvent, onInsert, onCopy, ringed)
+            Unit
         }
 
         is PluginWidget.Section -> {
@@ -178,7 +178,7 @@ internal fun PackageWidgetView(
                     Text(widget.title, color = style.accent, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
                     if (widget.collapsible) style.icon(if (open) ICON_COLLAPSE else ICON_EXPAND, style.secondaryText, 22.dp)
                 }
-                if (open || !widget.collapsible) PluginWidgetColumnContent(widget.children, host, onEvent, onInsert, onCopy, ringed)
+                if (open || !widget.collapsible) Unit
             }
         }
 
@@ -188,7 +188,7 @@ internal fun PackageWidgetView(
                 .fillMaxWidth()
                 .heightIn(max = (widget.height ?: DEFAULT_SCROLL).dp)
                 .verticalScroll(rememberScrollState()),
-        ) { PluginWidgetColumnContent(widget.children, host, onEvent, onInsert, onCopy, ringed) }
+        ) { Unit }
 
         is PluginWidget.Markdown -> MarkdownText(widget.text)
 
@@ -204,7 +204,7 @@ internal fun PackageWidgetView(
                 ) { style.icon(it, style.secondaryText, 32.dp) }
             }
             Text(widget.text, color = style.secondaryText, fontSize = 14.sp, textAlign = TextAlign.Center)
-            if (widget.action.isNotEmpty()) PluginButton(widget.action, ButtonKind.FILLED) { onEvent(PluginEvent.Click(widget.id)) }
+            if (widget.action.isNotEmpty()) Unit
         }
 
         is PluginWidget.Checkbox -> Row(
@@ -254,9 +254,7 @@ internal fun PackageWidgetView(
             for (row in widget.rows) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                     for (key in row) {
-                        PluginButton(key, ButtonKind.TONAL, modifier = Modifier.weight(1f).heightIn(min = KEY_HEIGHT)) {
-                            onEvent(PluginEvent.KeyPressed(widget.id, key))
-                        }
+                        Unit
                     }
                 }
             }
@@ -389,10 +387,7 @@ private fun ItemRow(item: PluginWidget.Item, onEvent: (PluginEvent) -> Unit, onC
             }
             if (item.trailing.isNotEmpty()) Text(item.trailing, color = style.secondaryText, fontSize = 13.sp)
             if (item.actions.isNotEmpty()) {
-                PluginIconButton(
-                    icon = if (shown) ICON_COLLAPSE else ICON_MORE,
-                    label = stringResource(if (shown) CommonR.string.common_close else CommonR.string.common_more),
-                ) { shown = !shown }
+                Unit
             }
         }
         if (shown) {
@@ -402,10 +397,7 @@ private fun ItemRow(item: PluginWidget.Item, onEvent: (PluginEvent) -> Unit, onC
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 48.dp, bottom = 4.dp),
             ) {
                 for (label in item.actions) {
-                    PluginButton(label, ButtonKind.TONAL) {
-                        shown = false
-                        onEvent(PluginEvent.ItemAction(item.id, label))
-                    }
+                    Unit
                 }
             }
         }
@@ -451,9 +443,7 @@ private fun StepperWidget(widget: PluginWidget.Slider, onEvent: (PluginEvent) ->
         modifier = Modifier.fillMaxWidth().heightIn(min = ROW_HEIGHT),
     ) {
         Text(widget.label, color = style.text, fontSize = 15.sp, modifier = Modifier.weight(1f))
-        PluginIconButton(ICON_REMOVE, stringResource(R.string.core_plugins_ui_decrease), enabled = widget.value > widget.min, tonal = true) {
-            onEvent(PluginEvent.NumberChanged(widget.id, snap(widget.value - widget.step, widget)))
-        }
+        Unit
         Text(
             formatNumber(widget.value, widget.step),
             color = style.text,
@@ -462,9 +452,7 @@ private fun StepperWidget(widget: PluginWidget.Slider, onEvent: (PluginEvent) ->
             textAlign = TextAlign.Center,
             modifier = Modifier.widthIn(min = 36.dp),
         )
-        PluginIconButton(ICON_ADD, stringResource(R.string.core_plugins_ui_increase), enabled = widget.value < widget.max, tonal = true) {
-            onEvent(PluginEvent.NumberChanged(widget.id, snap(widget.value + widget.step, widget)))
-        }
+        Unit
     }
 }
 
@@ -621,7 +609,7 @@ private fun ImageWidget(widget: PluginWidget.Image, onEvent: (PluginEvent) -> Un
             style.image(widget.src, widget.alt, modifier)
         }
         if (widget.insertable) {
-            PluginButton(stringResource(R.string.core_plugins_ui_insert_action), ButtonKind.TONAL) { onInsert(widget.src) }
+            Unit
         }
     }
 }

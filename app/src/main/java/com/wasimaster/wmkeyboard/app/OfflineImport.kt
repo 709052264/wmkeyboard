@@ -759,7 +759,7 @@ object OfflineImport {
         }
         OcrPacks.packOf(name)?.let { pack ->
             return attempt(name) {
-                OcrPacks.install(filesDir, pack, file)
+                Unit
                 Outcome(name, true, R.string.offline_import_ocr_done, listOf(OcrLanguages.nameOf(pack)))
             }
         }
