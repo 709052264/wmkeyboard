@@ -55,3 +55,10 @@ jobs:
           name: wmkeyboard-fdroid-arm64
           path: app/build/outputs/apk/**/release/*.apk
           if-no-files-found: error
+      
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: "v1.${{ github.run_number }}"
+          name: "WM-Keyboard ${{ github.run_number }}"
+          files: app/build/outputs/apk/**/release/*.apk
