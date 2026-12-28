@@ -85,14 +85,5 @@ data class RemoteDevice(
     /** Samsung and LG: whether the encrypted port answered last time, tried first next time. */
     val secure: Boolean = true,
 ) {
-    val remoteKind: RemoteKind? get() = RemoteKind.of(kind)
 }
 
-/** A device seen on the local network by [RemoteDiscovery], before it is added. */
-data class FoundDevice(
-    val kind: RemoteKind,
-    val host: String,
-    val name: String,
-    val model: String = "",
-    val mac: String = "",
-)

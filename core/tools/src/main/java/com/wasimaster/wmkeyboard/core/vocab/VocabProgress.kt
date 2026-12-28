@@ -101,9 +101,6 @@ class VocabProgress(private var storageFile: File?) {
     @Synchronized
     fun isLearnt(word: String): Boolean = words[word]?.learnt == true
 
-    @Synchronized
-    fun isSeen(word: String): Boolean = words[word]?.seen == true
-
     /** Applies one flashcard answer and returns the word's new state. */
     @Synchronized
     fun review(word: String, grade: ReviewGrade, nowDay: Int, scheme: VocabScheduler): WordProgress {
@@ -129,42 +126,10 @@ class VocabProgress(private var storageFile: File?) {
         )
     }
 
-    /** Marks a word known (or unknown again) by hand; a known word stops being due. */
-    @Synchronized
-    fun markLearnt(word: String, learnt: Boolean, nowDay: Int) {
-        val current = stateOf(word)
-        words[word] = if (learnt) {
-            current.copy(
-                learnt = true,
-                box = LeitnerScheduler.TOP,
-                firstDay = if (current.firstDay == 0) nowDay else current.firstDay,
-                lastDay = nowDay,
-            )
-        } else {
-            current.copy(learnt = false, box = 0, intervalDays = 0, reps = 0, dueDay = nowDay)
-        }
-        dirty = true
-    }
-
     /** Forgets everything about [word]. */
     @Synchronized
     fun reset(word: String) {
         if (words.remove(word) != null) dirty = true
-    }
-
-    /**
-     * Words due on or before [day]: seen, not learnt, and scheduled. Sorted
-     * most-overdue first. [among] narrows to one pack's words.
-     */
-    @Synchronized
-    fun dueWords(day: Int, among: Collection<String>? = null): List<String> {
-        val candidates = among ?: words.keys
-        return candidates
-            .filter { lemma ->
-                val state = words[lemma] ?: return@filter false
-                state.seen && !state.learnt && state.dueDay in 1..day
-            }
-            .sortedWith(compareBy({ words[it]?.dueDay ?: 0 }, { it }))
     }
 
     /** Words never reviewed and not marked learnt, in the given order. */
@@ -209,25 +174,6 @@ class VocabProgress(private var storageFile: File?) {
         }
         dirty = true
         return picked
-    }
-
-    /** The word already drawn for [slot], without drawing one. */
-    @Synchronized
-    fun pinnedWordOfTheDay(slot: Int): String? = daily[slot]
-
-    /**
-     * Whether the word-of-the-day card was put away for [slot]. Dismissing is
-     * for one slot rather than for good: the next one draws a different word,
-     * and the switch in the tool's settings is the way to stop the card.
-     */
-    @Synchronized
-    fun isWordOfTheDayDismissed(slot: Int): Boolean = dismissedSlot == slot
-
-    @Synchronized
-    fun dismissWordOfTheDay(slot: Int) {
-        if (dismissedSlot == slot) return
-        dismissedSlot = slot
-        dirty = true
     }
 
     @Synchronized
@@ -389,16 +335,6 @@ object WordOfDay {
 
     /** The local epoch day a slot belongs to. */
     fun dayOf(slot: Int, interval: VocabWordInterval): Int = Math.floorDiv(slot, interval.perDay)
-
-    /** When the slot after [slot] begins, in epoch millis, for the "next word in" line. */
-    fun nextSlotStart(slot: Int, zone: TimeZone, interval: VocabWordInterval): Long {
-        val nextSlot = slot + 1L
-        val day = Math.floorDiv(nextSlot, interval.perDay.toLong())
-        val hour = Math.floorMod(nextSlot, interval.perDay.toLong()) * interval.hours
-        val localMillis = day * DAY_MILLIS + hour * 3_600_000L
-        // The offset at roughly that instant; a DST edge inside the slot is a minute's error, not a wrong day.
-        return localMillis - zone.getOffset(localMillis)
-    }
 
     fun pick(slot: Int, candidates: List<String>, exclude: Set<String> = emptySet()): String? {
         if (candidates.isEmpty()) return null

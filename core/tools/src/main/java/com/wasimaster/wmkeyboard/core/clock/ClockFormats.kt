@@ -103,14 +103,6 @@ object ClockFormats {
         return fmt(bestPattern(locale, skeleton), locale, zone).format(Date(at))
     }
 
-    /** Hour and minute without the AM/PM, for a big readout that draws the marker itself. */
-    fun timeDigits(at: Long, zone: TimeZone, hour24: Boolean, locale: Locale = Locale.getDefault()): String =
-        fmt(if (hour24) "HH:mm" else "h:mm", locale, zone).format(Date(at))
-
-    /** "AM"/"PM" in the user's language, or empty in 24-hour mode. */
-    fun amPm(at: Long, zone: TimeZone, hour24: Boolean, locale: Locale = Locale.getDefault()): String =
-        if (hour24) "" else fmt("a", locale, zone).format(Date(at))
-
     fun shortDate(at: Long, zone: TimeZone, locale: Locale = Locale.getDefault()): String =
         fmt(bestPattern(locale, "EEEdMMM"), locale, zone).format(Date(at))
 
@@ -303,27 +295,8 @@ object ClockFormats {
         }
     }
 
-    /**
-     * Days between the calendar date at [at] in [zone] and in [reference]:
-     * +1 when it is already tomorrow there, -1 when it is still yesterday.
-     */
-    fun dayShift(at: Long, zone: TimeZone, reference: TimeZone): Int =
-        (dayKey(at, zone) - dayKey(at, reference)).toInt().coerceIn(-1, 1)
-
-    /** Minutes [zone] is ahead of [reference] at [at]. */
-    fun offsetDelta(at: Long, zone: TimeZone, reference: TimeZone): Int =
-        (zone.getOffset(at) - reference.getOffset(at)) / 60_000
-
     /** A day count that orders days: local midnight's epoch day. */
     fun dayKey(at: Long, zone: TimeZone): Long = Math.floorDiv(at + zone.getOffset(at), 86_400_000L)
-
-    /** "+5:30", "−3", "±0" for an offset delta, with a real minus sign. */
-    fun deltaLabel(minutes: Int): String {
-        if (minutes == 0) return "±0"
-        val sign = if (minutes > 0) "+" else "−"
-        val a = kotlin.math.abs(minutes)
-        return if (a % 60 == 0) "$sign${a / 60}" else "$sign${a / 60}:${(a % 60).toString().padStart(2, '0')}"
-    }
 
     /** Stopwatch reading: "1:02:03.45", "02:03.45". */
     fun stopwatch(ms: Long, centis: Boolean = true): String {

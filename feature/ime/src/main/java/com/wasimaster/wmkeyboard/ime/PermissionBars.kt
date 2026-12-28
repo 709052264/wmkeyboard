@@ -23,12 +23,7 @@ import com.wasimaster.wmkeyboard.core.directboot.DirectBoot
  * through [quiet]'s state.
  */
 object PermissionBars {
-    const val CALENDAR_READ = "calendar_read"
-    const val CLOCK_EXACT = "clock_exact"
     const val CLOCK_FULL_SCREEN = "clock_full_screen"
-    const val CLOCK_NOTIFICATIONS = "clock_notifications"
-    const val GALLERY_PARTIAL = "gallery_partial"
-    const val GALLERY_VIDEOS = "gallery_videos"
 
     private var prefs: SharedPreferences? = null
     private var state: MutableState<Set<String>>? = null

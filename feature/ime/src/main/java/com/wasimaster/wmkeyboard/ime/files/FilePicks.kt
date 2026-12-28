@@ -29,60 +29,6 @@ sealed interface FilePickRequest {
         override fun systemIntent(context: Context) = GalleryPickActivity.intent(context, files = false, limit = limit)
     }
 
-    data object SendFiles : FilePickRequest {
-        override val mimes: List<String> get() = emptyList()
-        override val limit: Int get() = MANY
-        override fun systemIntent(context: Context) = SendPickActivity.intent(context)
-    }
-
-    data class AiImages(val room: Int, val keep: Boolean) : FilePickRequest {
-        override val mimes: List<String> get() = listOf("image/*")
-        override val limit: Int get() = room
-        override fun systemIntent(context: Context) =
-            AiChatPickActivity.intent(context, AiChatPickActivity.MODE_IMAGES, room, keep)
-    }
-
-    data class AiFiles(val room: Int, val keep: Boolean) : FilePickRequest {
-        override val mimes: List<String> get() = AiChatPickActivity.FILE_TYPES.toList()
-        override val limit: Int get() = room
-        override fun systemIntent(context: Context) =
-            AiChatPickActivity.intent(context, AiChatPickActivity.MODE_FILES, room, keep)
-    }
-
-    data class KdeFiles(val deviceId: String) : FilePickRequest {
-        override val mimes: List<String> get() = emptyList()
-        override val limit: Int get() = MANY
-        override fun systemIntent(context: Context): Intent =
-            Intent().setClassName(context.packageName, KdeConnectHub.PICKER_ACTIVITY)
-                .putExtra(KdeConnectHub.EXTRA_DEVICE, deviceId)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    }
-
-    data object QrPicture : FilePickRequest {
-        override val mimes: List<String> get() = listOf("image/*")
-        override val limit: Int get() = 1
-        override fun systemIntent(context: Context) = GalleryPickActivity.qrIntent(context)
-    }
-
-    data object OcrPicture : FilePickRequest {
-        override val mimes: List<String> get() = listOf("image/*")
-        override val limit: Int get() = 1
-        override fun systemIntent(context: Context) = GalleryPickActivity.ocrIntent(context)
-    }
-
-    /** A photo of a page for the keyboard's document scanner to flatten. */
-    data object DocPicture : FilePickRequest {
-        override val mimes: List<String> get() = listOf("image/*")
-        override val limit: Int get() = 1
-        override fun systemIntent(context: Context) = GalleryPickActivity.docIntent(context)
-    }
-
-    data object CameraPicture : FilePickRequest {
-        override val mimes: List<String> get() = listOf("image/*")
-        override val limit: Int get() = 1
-        override fun systemIntent(context: Context) = GalleryPickActivity.cameraIntent(context)
-    }
-
     /** One file for an API 5 plugin's `files.pick`, of [mimes] (empty for any). */
     data class PluginFile(override val mimes: List<String>) : FilePickRequest {
         override val limit: Int get() = 1

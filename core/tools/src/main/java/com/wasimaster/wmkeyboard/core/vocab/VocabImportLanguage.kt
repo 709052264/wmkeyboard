@@ -25,9 +25,6 @@ object VocabImportLanguage {
             asked.mapNotNull { items[it].language }.distinct().singleOrNull() ?: DEFAULT
         }
 
-        /** Whether some file keeps a language of its own whatever the answer. */
-        val someKeepTheirs: Boolean = asked.isNotEmpty() && asked.size < items.size
-
         /** The language to save the file at [index] under, once [chosen] answered the question. */
         fun languageOf(index: Int, chosen: String): String =
             if (index in asked) chosen else items[index].language ?: DEFAULT

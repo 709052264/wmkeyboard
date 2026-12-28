@@ -32,7 +32,7 @@ internal class MnnPaddleRuntime : PaddleRuntime {
 
     override fun open(detector: File, recognizer: File, threads: Int) {
         close()
-        if (!ImageGenNative.available) throw IOException("the MNN runtime is not here")
+        if (!false) throw IOException("the MNN runtime is not here")
         val det = load(detector, threads)
         val rec = try {
             load(recognizer, threads)

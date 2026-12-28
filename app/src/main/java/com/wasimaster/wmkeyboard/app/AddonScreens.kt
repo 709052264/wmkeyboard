@@ -1234,7 +1234,6 @@ internal fun AddonRepoScreen(
 
     if (manifest.repo.description.isNotBlank()) CaptionText(manifest.repo.description)
 
-
     OutlinedTextField(
         value = query,
         onValueChange = { query = it },

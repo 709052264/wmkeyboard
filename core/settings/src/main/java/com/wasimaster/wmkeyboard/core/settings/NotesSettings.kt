@@ -108,12 +108,7 @@ data class NotesSettings(
     val version: Int = 0,
 ) {
     companion object {
-        const val MIN_PREVIEW_LINES = 0
-        const val MAX_PREVIEW_LINES = 5
-        const val MAX_TRASH_DAYS = 365
 
-        /** The retention choices the settings screen offers, in days; 0 is "until I delete them". */
-        val TRASH_DAY_CHOICES: List<Int> = listOf(7, 30, 90, 0)
     }
 }
 
@@ -162,7 +157,5 @@ data class NotesAssistSettings(
 
     companion object {
         const val DEFAULT_SUMMARY_WORDS = 250
-        const val MIN_SUMMARY_WORDS = 50
-        const val MAX_SUMMARY_WORDS = 5_000
     }
 }

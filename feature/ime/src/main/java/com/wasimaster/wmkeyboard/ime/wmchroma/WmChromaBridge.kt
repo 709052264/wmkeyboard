@@ -66,24 +66,6 @@ object WmChromaBridge {
 
     fun library(context: Context): ChromaAnswer<ChromaLibrary> = ask(context, ChromaWire.PALETTES, null) { ChromaJson.library(it) }
 
-    /**
-     * Opens WM Chroma's pick from the screen. The colour waits there until [takePick] collects
-     * it with the token kept here. False when WM Chroma could not be opened.
-     */
-    fun startPick(context: Context): Boolean {
-        if (!installed(context)) return false
-        val token = UUID.randomUUID().toString()
-        val started = runCatching {
-            context.startActivity(
-                Intent().setClassName(ChromaWire.APP_PACKAGE, ChromaWire.PICK_ACTIVITY)
-                    .putExtra(ChromaWire.EXTRA_TOKEN, token)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            )
-        }.isSuccess
-        if (started) prefs(context).edit().putString(PICK_TOKEN, token).putLong(PICK_SINCE, System.currentTimeMillis()).apply()
-        return started
-    }
-
     /** Whether a pick was opened and not collected yet. */
     fun pickPending(context: Context): Boolean = pendingToken(context) != null
 
@@ -97,16 +79,6 @@ object WmChromaBridge {
         return token
     }
 
-    /** The colour picked for this keyboard, once; Waiting while the person is still picking. */
-    fun takePick(context: Context): ChromaAnswer<ChromaDescribed> {
-        val token = pendingToken(context) ?: return ChromaAnswer.Failed
-        val extras = Bundle().apply { putString(ChromaWire.TOKEN, token) }
-        val answer = ask(context, ChromaWire.TAKE_PICK, extras) { ChromaJson.described(it) }
-        // Waiting keeps the token; anything else ends the pick, collected or not.
-        if (answer !is ChromaAnswer.Waiting) clearPick(context)
-        return answer
-    }
-
     fun clearPick(context: Context) {
         prefs(context).edit().remove(PICK_TOKEN).remove(PICK_SINCE).apply()
     }
@@ -116,21 +88,6 @@ object WmChromaBridge {
         val launch = context.packageManager.getLaunchIntentForPackage(ChromaWire.APP_PACKAGE) ?: return false
         context.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }.isSuccess
-
-    /** Whether WM Chroma is out on a store, so [openStore] has a listing to open. */
-    const val RELEASED = false
-    private const val STORE_URL = "https://play.google.com/store/apps/details?id=${ChromaWire.APP_PACKAGE}"
-
-    /** Where WM Chroma is installed from: the Play app when there is one, else the web page. */
-    fun openStore(context: Context) {
-        if (!RELEASED) {
-            com.wasimaster.wmkeyboard.core.util.AppToast.makeText(context, com.wasimaster.wmkeyboard.ime.R.string.ime_wmchroma_not_released, com.wasimaster.wmkeyboard.core.util.AppToast.LENGTH_LONG).show()
-            return
-        }
-        val market = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=${ChromaWire.APP_PACKAGE}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        val web = Intent(Intent.ACTION_VIEW, Uri.parse(STORE_URL)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        runCatching { context.startActivity(market) }.recoverCatching { context.startActivity(web) }
-    }
 
     /**
      * Device-protected: [pickPending] is asked every time the keyboard comes up, the lock screen

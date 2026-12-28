@@ -110,23 +110,6 @@ object VocabLanguages {
     }
 
     /**
-     * Which of [wanted] a pack that offers [available] should fetch: every
-     * wanted code it has, but a fallback only when none of the codes it
-     * stands in for is there. Keeps the order of [wanted].
-     */
-    fun codesToFetch(wanted: List<String>, available: Collection<String>): List<String> {
-        val have = available.toSet()
-        val out = ArrayList<String>()
-        for (code in wanted) {
-            if (code !in have) continue
-            val standsInFor = PREFERRED.filterValues { code in it.drop(1) }.keys
-            if (standsInFor.isNotEmpty() && standsInFor.any { it in out || (it in have && it in wanted) }) continue
-            out += code
-        }
-        return out
-    }
-
-    /**
      * The word's meaning in the reader's language on one line, for the
      * surfaces with room for one (the word-of-the-day card, a flashcard's
      * back, the Dictionary panel): the first language [codesToShow] picks

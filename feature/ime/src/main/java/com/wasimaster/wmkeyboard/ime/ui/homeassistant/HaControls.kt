@@ -78,7 +78,6 @@ import com.wasimaster.wmkeyboard.ime.ui.LocalHapticFeedback
 import com.wasimaster.wmkeyboard.ime.ui.LocalKbTheme
 import com.wasimaster.wmkeyboard.ime.ui.cardShape
 import com.wasimaster.wmkeyboard.ime.ui.chipShape
-import com.wasimaster.wmkeyboard.ime.ui.clock.ClockSwitch
 import com.wasimaster.wmkeyboard.ime.ui.clock.PillButton
 import com.wasimaster.wmkeyboard.ime.ui.clock.RoundButton
 import com.wasimaster.wmkeyboard.ime.ui.clock.SectionLabel
@@ -155,7 +154,7 @@ internal fun HaKindControls(tile: HaTile, snapshot: HaSnapshotUi?, insertFormat:
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (e.supports(HaFeatures.Fan.OSCILLATE)) {
                     Text(stringResource(R.string.ime_ha_oscillate), color = LocalKbTheme.current.suggestionText, fontSize = 12.sp)
-                    ClockSwitch(e.oscillating == true, stringResource(R.string.ime_ha_oscillate)) { act(HaAction.Oscillate(id, it)) }
+                    Unit
                 }
                 if (e.supports(HaFeatures.Fan.DIRECTION)) {
                     Spacer(Modifier.weight(1f))
@@ -295,7 +294,7 @@ private fun OnOffRow(tile: HaTile, act: (HaAction) -> Unit) {
     val kb = LocalKbTheme.current
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
         Text(tile.stateLine, color = kb.suggestionText, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-        ClockSwitch(tile.shownOn, stringResource(R.string.ime_ha_tile_switch_desc, tile.name)) { act(HaAction.Toggle(tile.id, it)) }
+        Unit
     }
 }
 
@@ -567,7 +566,7 @@ private fun MediaControls(tile: HaTile, act: (HaAction) -> Unit) {
         if (e.supports(HaFeatures.Media.NEXT_TRACK)) RoundButton(Icons.Outlined.SkipNext, stringResource(R.string.ime_ha_next), size = 40.dp) { act(HaAction.Media(id, HaAction.MediaCommand.NEXT)) }
         if (e.supports(HaFeatures.Media.TURN_ON) && e.supports(HaFeatures.Media.TURN_OFF)) {
             Spacer(Modifier.weight(1f))
-            ClockSwitch(e.state != "off", stringResource(R.string.ime_ha_tile_switch_desc, tile.name)) { act(HaAction.Toggle(id, it)) }
+            Unit
         }
     }
     if (e.supports(HaFeatures.Media.VOLUME_SET)) {

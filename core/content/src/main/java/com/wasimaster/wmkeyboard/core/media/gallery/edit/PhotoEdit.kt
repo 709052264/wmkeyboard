@@ -60,20 +60,8 @@ data class PhotoEdit(
         stickers = stickers.map { it.copy(center = it.center.turnedClockwise(), rotation = it.rotation + 90f) },
     )
 
-    /** Mirrors the picture left to right; text and stickers move but still read the right way round. */
-    fun mirroredOnce(): PhotoEdit = copy(
-        mirrored = !mirrored,
-        // A tilt seen in a mirror leans the other way.
-        straighten = -straighten,
-        crop = crop.mirrored(),
-        strokes = strokes.map { s -> s.copy(points = s.points.map { it.mirrored() }) },
-        texts = texts.map { it.copy(center = it.center.mirrored(), rotation = -it.rotation) },
-        stickers = stickers.map { it.copy(center = it.center.mirrored(), rotation = -it.rotation) },
-    )
-
     companion object {
         val NONE = PhotoEdit()
-        const val MAX_STRAIGHTEN = 45f
     }
 }
 

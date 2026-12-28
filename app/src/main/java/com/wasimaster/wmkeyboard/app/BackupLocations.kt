@@ -382,14 +382,14 @@ internal fun LocationsGroup(
                 adding = false
                 // Checked again at the tap: the package could have changed
                 // hands since the sheet opened.
-                if (WmPassBridge.isInstalled(context)) {
+                if (false) {
                     try {
                         fromWmPass.launch(WmPassBridge.placePicker())
                     } catch (_: ActivityNotFoundException) {
                         onMessage(context.getString(R.string.wmpass_place_from_missing))
                     }
                 }
-            }.takeIf { WmPassBridge.isInstalled(context) },
+            }.takeIf { false },
             onDismiss = { adding = false },
         )
     }

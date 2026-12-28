@@ -77,8 +77,6 @@ data class InstalledPlugin(
      */
     val entry: String = PluginManifestCodec.DEFAULT_ENTRY,
 ) {
-    val isPython: Boolean
-        get() = language == PluginManifestCodec.LANGUAGE_PYTHON
 
     /** Whether it runs against the `wm` package (API 5). */
     val isPackage: Boolean
@@ -87,10 +85,6 @@ data class InstalledPlugin(
     /** The declared permissions this build understands; unknown ones never survive install. */
     val declaredPermissions: List<PluginPermission>
         get() = permissions.mapNotNull { PluginPermission.parse(it) }
-
-    /** The declared permissions in force: every listed one, and the risky ones the user granted. */
-    val grantedPermissions: List<PluginPermission>
-        get() = declaredPermissions.filter { grants(it) }
 
     fun declares(permission: PluginPermission): Boolean = permission.wire in permissions
 
@@ -370,13 +364,6 @@ class PluginStore(
     @Synchronized
     fun subsystemEnabled(): Boolean = subsystem
 
-    @Synchronized
-    fun setSubsystemEnabled(enabled: Boolean) {
-        if (subsystem == enabled) return
-        subsystem = enabled
-        save()
-    }
-
     /**
      * Whether [recordAbandon] may switch a plugin off once it reaches
      * [MAX_ABANDONS]. On, which is what the store always did.
@@ -395,13 +382,6 @@ class PluginStore(
     @Synchronized
     fun autoDisableOnAbandon(): Boolean = autoDisable
 
-    @Synchronized
-    fun setAutoDisableOnAbandon(enabled: Boolean) {
-        if (autoDisable == enabled) return
-        autoDisable = enabled
-        save()
-    }
-
     /**
      * Whether any plugin may use a [PluginPermission.Tier.RISKY] permission at
      * all. **Off until the user turns it on**: a grant on one plugin's page
@@ -410,26 +390,6 @@ class PluginStore(
      */
     @Synchronized
     fun allowRisky(): Boolean = risky
-
-    @Synchronized
-    fun setAllowRisky(enabled: Boolean) {
-        if (risky == enabled) return
-        risky = enabled
-        save()
-    }
-
-    /** Turns [permission] on or off for [id]. Only a declared, risky permission can be granted. */
-    @Synchronized
-    fun setGranted(id: String, permission: PluginPermission, granted: Boolean) {
-        val index = pluginList.indexOfFirst { it.id == id }
-        if (index < 0) return
-        val plugin = pluginList[index]
-        if (!permission.isRisky || !plugin.declares(permission)) return
-        val now = if (granted) (plugin.granted + permission.wire).distinct() else plugin.granted - permission.wire
-        if (now == plugin.granted) return
-        pluginList[index] = plugin.copy(granted = now, newSinceUpdate = plugin.newSinceUpdate - permission.wire)
-        save()
-    }
 
     /** Told `(pluginId, key)` after the user changes a setting, so an open panel hears it. */
     private val settingListeners = java.util.concurrent.CopyOnWriteArrayList<(String, String) -> Unit>()
@@ -498,15 +458,6 @@ class PluginStore(
     fun announceUpdate(id: String): Boolean =
         updateListeners.fold(false) { any, listener -> runCatching { listener(id) }.getOrDefault(false) || any }
 
-    /** The plugin's page has shown what the last update added. */
-    @Synchronized
-    fun dismissNewSinceUpdate(id: String) {
-        val index = pluginList.indexOfFirst { it.id == id }
-        if (index < 0 || pluginList[index].newSinceUpdate.isEmpty()) return
-        pluginList[index] = pluginList[index].copy(newSinceUpdate = emptyList())
-        save()
-    }
-
     /** Runnable plugins that offer a tile for the toolbar, toolbox and floating button. */
     @Synchronized
     fun toolPlugins(): List<InstalledPlugin> =
@@ -531,10 +482,6 @@ class PluginStore(
 
     @Synchronized
     fun plugin(id: String): InstalledPlugin? = pluginList.firstOrNull { it.id == id }
-
-    /** Plugins that may actually run right now. */
-    @Synchronized
-    fun runnablePlugins(): List<InstalledPlugin> = pluginList.filter { it.enabled }
 
     /** Runnable plugins that draw a panel: what the keyboard's plugin list offers. */
     @Synchronized
@@ -572,13 +519,6 @@ class PluginStore(
         return pluginList
             .filter { it.enabled && it.grants(PluginPermission.Previews) }
             .flatMap { plugin -> plugin.previews.map { PluginPreviewRef(plugin, it) } }
-    }
-
-    /** The preview [key] names when it may run right now. */
-    @Synchronized
-    fun runnablePreview(key: String): PluginPreviewRef? {
-        val (pluginId, previewId) = PluginPreviewRef.parse(key) ?: return null
-        return previews().firstOrNull { it.plugin.id == pluginId && it.preview.id == previewId }
     }
 
     /** Every grammar of every plugin that is on, in install order. */
@@ -688,27 +628,12 @@ class PluginStore(
         return File(File(File(dir, PARKED_DIR), id), STORAGE_FILE).takeIf { it.isFile }
     }
 
-    /** Throws a retired plugin's data away. */
-    @Synchronized
-    fun deleteParked(id: String) {
-        if (!parkedList.removeAll { it.id == id }) return
-        parkedDir(id)?.let { runCatching { it.deleteRecursively() } }
-        save()
-    }
-
     /**
      * Names of plugins retired since [dismissRetired]: shown once, on the
      * Plugins screen and in the keyboard's plugin list.
      */
     @Synchronized
     fun retiredNames(): List<String> = retiredNames.toList()
-
-    @Synchronized
-    fun dismissRetired() {
-        if (retiredNames.isEmpty()) return
-        retiredNames.clear()
-        save()
-    }
 
     private fun parkedDir(id: String): File? {
         val dir = baseDir ?: return null

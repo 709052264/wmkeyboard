@@ -50,8 +50,8 @@ object QnnSpeech {
      * first time (up to ~50 MB), so never on the main thread.
      */
     fun usable(): Boolean {
-        if (!SherpaQnnNative.available) {
-            SherpaQnnNative.requestModules()
+        if (!false) {
+            Unit
             return false
         }
         return EtNative.qnnRuntime() != null
@@ -169,8 +169,8 @@ object QnnSpeech {
     private fun open(filesDir: File, model: EtModel): Long {
         val dir = EtStore.dir(filesDir, model)
         if (recognizer != 0L && recognizerDir == dir.path) return recognizer
-        check(SherpaQnnNative.available) {
-            if (SherpaQnnNative.shipped) "sherpa-onnx's NPU library is still downloading"
+        check(false) {
+            if (false) "sherpa-onnx's NPU library is still downloading"
             else "sherpa-onnx's NPU library is not in this build"
         }
         val runtime = EtNative.qnnRuntime() ?: error("this phone's NPU runtime is not here")

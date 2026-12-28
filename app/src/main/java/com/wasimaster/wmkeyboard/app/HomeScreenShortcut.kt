@@ -15,37 +15,6 @@ import com.wasimaster.wmkeyboard.core.settings.ToolbarTool
 import com.wasimaster.wmkeyboard.ime.floating.ToolScreens
 
 /**
- * "Add to home screen" for a tool with a screen of its own in this app (#970):
- * the notes, the to-do list. Asks the launcher to pin a shortcut
- * that opens [route] straight away, the way the app icon's menu does for the
- * pages in it.
- *
- * A tool that lives in the keyboard panel gets [ToolHomeScreenShortcutRow]
- * instead, which opens it full screen or over a text box of its own.
- */
-@Composable
-internal fun HomeScreenShortcutRow(@StringRes label: Int, route: String) {
-    val context = LocalContext.current
-    val name = stringResource(label)
-    ActionRow(
-        R.string.home_shortcut_add_title,
-        subtitle = stringResource(R.string.home_shortcut_add_subtitle, name),
-        action = stringResource(R.string.home_shortcut_add_action),
-    ) {
-        // The same address the app icon's menu carries, read by
-        // SettingsDeepLink on the way in.
-        val tool = ToolLaunch.appScreens.entries.firstOrNull { it.value == route }?.key
-        pinShortcut(
-            context,
-            "tool_$route",
-            name,
-            ToolLaunch.pageIntent(context, route),
-            tool?.let { ToolLaunch.icon(context, it) } ?: IconCompat.createWithResource(context, R.drawable.ic_shortcut_tools),
-        )
-    }
-}
-
-/**
  * "Add to home screen" for any tool with a panel (#970): the calculator,
  * the compass, the translator. A tool the keyboard runs full screen opens
  * full screen from it ([ToolScreens]); any other brings the keyboard up

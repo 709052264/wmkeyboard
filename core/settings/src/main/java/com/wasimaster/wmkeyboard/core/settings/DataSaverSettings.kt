@@ -232,14 +232,6 @@ data class DataSaverSettings(
         }
     }
 
-    /** Whether anything is actually held back — a saver that restricts nothing is inert. */
-    val restrictsAnything: Boolean
-        get() = listOf(
-            linkPreviews, dictionaryLookup, photoBackgrounds, weatherChip,
-            currencyRates, addonRefresh, mediaSearch, webSearch, animatedEmoji,
-            downloads, cloudAi, cloudVoice, fileSend, cloudGrammar, cloudMusic,
-            vocabAudio, speedTest, browser,
-        ).any { it != MeteredPolicy.ALLOW }
 }
 
 /**

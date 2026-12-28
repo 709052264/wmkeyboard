@@ -40,9 +40,6 @@ data class SendDirectCode(
         if (band.isNotEmpty()) append("&b=").append(enc(band))
     }
 
-    /** The web form a camera app can open: `https://<docs>/open/#wmkeyboard://nearby?…`. */
-    fun encodeWeb(docsBase: String): String = docsBase.trimEnd('/') + "/open/#" + encode()
-
     companion object {
         private fun enc(s: String) = URLEncoder.encode(s, "UTF-8").replace("+", "%20")
 

@@ -152,84 +152,6 @@ internal class DynStickerController(
             host.emojiFor(word).take(CONCEPT_EMOJI).flatMap { com.wasimaster.wmkeyboard.core.stickers.dynamic.EmojiConcepts.of(it) }
         }
 
-    /**
-     * The tray's offer for [message]: what the settings allow, at most their
-     * count. Blocking; call off the main thread.
-     */
-    fun offerFor(message: String): List<GifItem> {
-        val settings = host.settings
-        if (!settings.enabled || !settings.inTray) return emptyList()
-        val text = message.trim()
-        if (text.isEmpty() || DynText.wordCount(text) > settings.maxWords) return emptyList()
-        val tiers = buildSet {
-            if (settings.matchPhrase) add(DynMatcher.Tier.PHRASE)
-            if (settings.matchInside) add(DynMatcher.Tier.INSIDE)
-            if (settings.matchFeelings) add(DynMatcher.Tier.CONCEPT)
-            if (settings.generic != DynGenericMode.OFF) add(DynMatcher.Tier.GENERIC)
-        }
-        if (tiers.isEmpty()) return emptyList()
-        val state = store.state()
-        val hits = matcher().match(
-            text,
-            DynMatcher.Options(
-                tiers = tiers,
-                maxWords = settings.maxWords,
-                limit = settings.maxInTray,
-                memes = settings.memesInTray,
-                photos = false,
-                favourites = state.favourites.toSet(),
-            ),
-            conceptsOf = if (settings.matchFeelings) ::conceptsOf else { _: String -> emptyList<String>() },
-        )
-        if (settings.generic == DynGenericMode.AFTER_MATCH && hits.none { it.tier != DynMatcher.Tier.GENERIC }) return emptyList()
-        return hits.map { item(it.template, it.fill, animated = settings.animateInTray) }
-    }
-
-    /**
-     * Every template switched on, filled with [text], for the panel's grid:
-     * the ones [text] matches first, then the rest that it fits. A blank
-     * [text] shows each template with its own words. Blocking.
-     */
-    fun panelItems(text: String): List<GifItem> {
-        val clean = text.trim()
-        val filter = _ui.value.filter
-        val state = store.state()
-        val favourites = state.favourites.toSet()
-        val templates = store.templates().filter { template ->
-            when {
-                filter == null -> true
-                filter == FILTER_STICKERS -> template.kind == DynKind.STICKER
-                filter == FILTER_MEMES -> template.kind == DynKind.MEME
-                filter == FILTER_FAVOURITES -> template.key in favourites
-                filter.startsWith(FILTER_PACK) -> template.packId == filter.removePrefix(FILTER_PACK)
-                else -> true
-            }
-        }
-        _ui.update { it.copy(text = clean) }
-        if (clean.isEmpty()) {
-            val ordered = templates.sortedByDescending { it.key in favourites }
-            return ordered.map { item(it, DynFill(emptyMap()), animated = false) }
-        }
-        val keys = templates.mapTo(HashSet()) { it.key }
-        val matched = matcher().match(
-            clean,
-            DynMatcher.Options(
-                tiers = setOf(DynMatcher.Tier.PHRASE, DynMatcher.Tier.INSIDE, DynMatcher.Tier.CONCEPT),
-                maxWords = PANEL_MAX_WORDS,
-                limit = PANEL_LIMIT,
-                memes = true,
-                photos = true,
-                favourites = favourites,
-            ),
-            conceptsOf = ::conceptsOf,
-        ).filter { it.template.key in keys }
-        val seen = matched.mapTo(HashSet()) { it.template.key }
-        val rest = templates.filter { it.key !in seen }
-            .sortedByDescending { it.key in favourites }
-            .mapNotNull { template -> DynMatcher.fillFor(template, clean)?.let { template to it } }
-        return matched.map { item(it.template, it.fill, animated = false) } + rest.map { (t, f) -> item(t, f, animated = false) }
-    }
-
     /** The cell for [template] filled with [fill]. */
     private fun item(template: DynTemplate, fill: DynFill, animated: Boolean): GifItem {
         val id = register(template.key, fill)
@@ -435,7 +357,7 @@ internal class DynStickerController(
             is DynAction.PhotoPicked -> photoPicked(action.uri)
             is DynAction.Font -> updateSheet { it.copy(fontOverride = action.family.takeIf(String::isNotBlank)) }
             is DynAction.TextColor -> updateSheet { it.copy(textColor = action.argb) }
-            is DynAction.SaveToStickers -> saveToStickers(action.item)
+            is DynAction.SaveToStickers -> Unit
             is DynAction.Edit -> {
                 val entry = entryOf(action.item) ?: return
                 _ui.update { it.copy(sheet = null) }
@@ -540,22 +462,6 @@ internal class DynStickerController(
         }
     }
 
-    private fun saveToStickers(item: GifItem) {
-        val entry = entryOf(item) ?: return
-        host.haptic()
-        _ui.update { it.copy(sheet = null) }
-        scope.launch {
-            // Kept as a WebP sticker, the one shape every send of it later can use.
-            val output = withContext(Dispatchers.IO) { runCatching { render(item, format = DynEncoder.Format.WEBP_STICKER) }.getOrNull() }
-            if (output == null) {
-                host.toast(com.wasimaster.wmkeyboard.ime.R.string.ime_dynsticker_render_failed)
-                return@launch
-            }
-            val words = entry.fill.texts.values.joinToString(" ").let(DynText::display)
-            host.addToStickers(output.file, listOfNotNull(words.takeIf { it.isNotBlank() }))
-        }
-    }
-
     /** Copies [item]'s render to the clipboard. */
     fun copy(item: GifItem) {
         scope.launch {
@@ -579,10 +485,6 @@ internal class DynStickerController(
         const val CHIP_KEY = "dynamic"
 
         const val ITEM_PREFIX = "dyn_"
-        const val FILTER_STICKERS = "\u0000stickers"
-        const val FILTER_MEMES = "\u0000memes"
-        const val FILTER_FAVOURITES = "\u0000favourites"
-        const val FILTER_PACK = "pack:"
 
         /** Where the sent files and the cached animated thumbnails live: a FileProvider root. */
         const val CACHE_DIR = "dynstickers"
@@ -593,8 +495,6 @@ internal class DynStickerController(
         private const val REGISTRY = 800
         private const val LOAD_FACTOR = 0.75f
         private const val MAX_PARALLEL_RENDERS = 2
-        private const val PANEL_MAX_WORDS = 40
-        private const val PANEL_LIMIT = 200
         private const val MIN_THUMB = 96
         private const val MAX_THUMB = 512
         private const val PHOTO_EDGE = 1024

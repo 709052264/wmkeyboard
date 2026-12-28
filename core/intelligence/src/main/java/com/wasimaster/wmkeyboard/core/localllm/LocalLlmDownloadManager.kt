@@ -76,17 +76,6 @@ object LocalLlmDownloadManager {
         else -> "$bytes B"
     }
 
-    /**
-     * The download in flight right now, as `model id to status`, or null when
-     * nothing is downloading. The AI panel shows this so a download started in
-     * the settings app is visible from the keyboard.
-     */
-    fun activeDownload(states: Map<String, DownloadStatus>): Pair<String, DownloadStatus>? {
-        val id = activeId ?: return null
-        val status = states[id] ?: return null
-        return if (status is DownloadStatus.Downloading) id to status else null
-    }
-
     /** Free space to leave untouched after a download completes. */
     private const val SPACE_MARGIN_BYTES = 64L * 1024 * 1024
 

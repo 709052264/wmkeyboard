@@ -289,19 +289,6 @@ internal object ImmichLibrary {
         )
     }
 
-    /**
-     * [fetch] from the server the albums were last listed from, for the
-     * viewer, which has no settings to hand: a video plays from its fetched
-     * original (#1205).
-     */
-    fun fetchFromServer(context: Context, item: GalleryItem): GalleryItem? {
-        if (!item.isRemote) return item
-        // A video is its original: it waits for Wi-Fi while saving data (#1374).
-        if (lean) return null
-        val c = synchronized(this) { client } ?: return null
-        return fetchWith(context, c, item)
-    }
-
     private fun fetchWith(context: Context, c: ImmichClient, item: GalleryItem): GalleryItem? {
         val id = item.sourceUri?.let(::assetOf) ?: return null
         val dir = File(MediaPrep.outputDir(context), "immich").apply { mkdirs() }

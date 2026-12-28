@@ -93,7 +93,7 @@ private object PassphraseWords {
         // the order is the same one the sort produced, without the list.
         val words = DictionaryStore.ensureBundled(DirectBoot.deviceContext(context), "en")
             ?.let { MappedTrie.open(it) }
-            ?.topWords(PasswordGen.WORDLIST_LIMIT, accept = PasswordGen::acceptsWord)
+            ?.topWords(4096, accept = PasswordGen::acceptsWord)
             .orEmpty()
         // An empty result is not cached, so a failed extraction (disk full)
         // gets another try the next time the panel opens.

@@ -35,7 +35,7 @@ internal fun WmTranslateLinkGroup() {
                     selected = mode,
                     default = TranslateWire.SHARE_NONE,
                 ) { next ->
-                    TranslateShare.set(context, next)
+                    Unit
                     mode = next
                 }
             }

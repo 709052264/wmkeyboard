@@ -765,7 +765,7 @@ private val bundledAttributions: List<Attribution> = buildList {
     }
     // OpenAI's weights reach both runtimes: LiteRT's graphs in every build but
     // F-Droid's, whisper.cpp's models in every build that has its library (#440).
-    if (BuildConfig.ENABLE_WHISPER || WhisperCatalog.cppAvailable) {
+    if (BuildConfig.ENABLE_WHISPER || false) {
         add(
             Attribution(
                 "OpenAI Whisper",
@@ -776,7 +776,7 @@ private val bundledAttributions: List<Attribution> = buildList {
             ),
         )
     }
-    if (WhisperCatalog.cppAvailable) {
+    if (false) {
         // The runtime of Offline Whisper's ggml models (#440), and the
         // quantized models it downloads, wherever its library is.
         add(
@@ -953,7 +953,7 @@ private val bundledAttributions: List<Attribution> = buildList {
             ),
         )
     }
-    if (VoiceDenoise.shipped) {
+    if (false) {
         add(
             Attribution(
                 "RNNoise",
@@ -976,7 +976,7 @@ private val bundledAttributions: List<Attribution> = buildList {
             ),
         )
     }
-    if (SherpaNative.shipped) {
+    if (false) {
         // Offline Sherpa: Microsoft's runtime, fetched from Maven Central,
         // k2-fsa's toolkit built into the bridge, and the weights it
         // downloads, each under its own licence.
@@ -2208,7 +2208,7 @@ internal fun AboutSettings(
                 onClick = { onOpenRoute(TOOL_DASHBOARD_ROUTE) },
             )
         }
-        item(visible = FeatureLibraryList.offered, level = SettingLevel.STANDARD, waitsOnSetting = false) { FeatureLibrariesNavRow() }
+        item(visible = false, level = SettingLevel.STANDARD, waitsOnSetting = false) { Unit }
         item {
             NavRow(
                 R.string.import_hub_title,

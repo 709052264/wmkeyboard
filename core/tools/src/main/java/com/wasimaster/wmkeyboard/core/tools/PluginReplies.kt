@@ -255,9 +255,6 @@ object PluginReplies {
     fun text(reply: JsonElement): String? =
         ((reply as? JsonPrimitive)?.takeIf { it.isString }?.content ?: reply.obj()?.text("text"))?.takeIf { it.isNotBlank() }
 
-    /** Whether a search provider answers the Images tab: its manifest says so. */
-    fun answersImages(key: String): Boolean = PluginProviders.row(key)?.images == true
-
     /** Samples in -1..1 as 16-bit little-endian PCM. */
     fun pcm16(samples: FloatArray): ByteArray {
         val out = ByteArray(samples.size * 2)

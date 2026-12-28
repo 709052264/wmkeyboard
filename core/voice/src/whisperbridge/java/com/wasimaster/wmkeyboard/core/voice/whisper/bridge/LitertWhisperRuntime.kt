@@ -8,7 +8,6 @@ import com.wasimaster.wmkeyboard.core.debug.DebugLog
 import com.wasimaster.wmkeyboard.core.voice.whisper.WhisperException
 import com.wasimaster.wmkeyboard.core.voice.whisper.WhisperMel
 import com.wasimaster.wmkeyboard.core.voice.whisper.WhisperRuntime
-import com.wasimaster.wmkeyboard.core.voice.whisper.WhisperVocab
 import com.wasimaster.wmkeyboard.voice.R
 import java.io.File
 import java.io.FileInputStream
@@ -54,7 +53,6 @@ import org.tensorflow.lite.Interpreter
  * Public with a public no-arg constructor, both for `newInstance()`.
  */
 class LitertWhisperRuntime : WhisperRuntime {
-
 
     private companion object {
         const val SIG_TRANSCRIBE = "serving_transcribe"
@@ -111,171 +109,7 @@ class LitertWhisperRuntime : WhisperRuntime {
     private val lock = ReentrantLock()
     private var interpreter: Interpreter? = null
     private var loadedModelPath: String? = null
-    private var vocab: WhisperVocab? = null
     private var loadedVocabPath: String? = null
-
-    /**
-     * Transcribes one PCM utterance (16 kHz mono float in [-1, 1]) to text.
-     * [translate] forces the translate-to-English task where the model supports
-     * it. [langToken] is the Whisper `<|xx|>` token id to force on a grouped
-     * graph — null (or a graph without the input) means auto-detect. Call on a
-     * background dispatcher only. Throws [WhisperException] on failure, which
-     * carries the string resource the UI should show.
-     */
-    override fun transcribe(
-        modelFile: File,
-        vocabFile: File,
-        pcm: FloatArray,
-        translate: Boolean,
-        langToken: Int?,
-    ): String {
-        lock.lock()
-        try {
-            val voc = obtainVocab(vocabFile)
-            val itp = try {
-                obtainInterpreter(modelFile)
-            } catch (e: Throwable) {
-                releaseLocked()
-                DebugLog.w("LitertWhisper", "${modelFile.name} did not load: ${e.javaClass.simpleName}: ${e.message}")
-                // LiteRT's own library failing to link says nothing about the
-                // file, and deleting and importing it again cannot help (#994).
-                val message = if (e is LinkageError) {
-                    R.string.core_voice_whisper_runtime_load_error
-                } else {
-                    R.string.core_voice_whisper_model_load_error
-                }
-                throw WhisperException(message, cause = e)
-            }
-
-            requireMelBins(itp, voc.nMel)
-
-            val mel = WhisperMel.compute(pcm, voc.filters, voc.nFft, voc.nMel)
-            val input = ByteBuffer
-                .allocateDirect(voc.nMel * WhisperMel.MEL_LEN * Float.SIZE_BYTES)
-                .order(ByteOrder.nativeOrder())
-            for (v in mel) input.putFloat(v)
-            input.rewind()
-
-            val outLen = (itp.getOutputTensor(0)?.shape()?.lastOrNull() ?: 451).coerceAtLeast(1)
-            val output = Array(1) { IntArray(outLen) }
-
-            val signature = pickSignature(itp, translate, langToken != null)
-            try {
-                when {
-                    signature == SIG_TRANSCRIBE_LANG -> itp.runSignature(
-                        mapOf(INPUT_NAME to input, INPUT_LANG to scalarInt(requireNotNull(langToken))),
-                        mapOf(OUTPUT_NAME to output),
-                        signature,
-                    )
-                    signature != null -> itp.runSignature(
-                        mapOf(INPUT_NAME to input), mapOf(OUTPUT_NAME to output), signature,
-                    )
-                    else -> itp.run(input, output)
-                }
-            } catch (e: Throwable) {
-                releaseLocked()
-                throw WhisperException(R.string.core_voice_whisper_transcribe_error, cause = e)
-            }
-
-            return voc.decode(output[0]).trim()
-        } finally {
-            lock.unlock()
-        }
-    }
-
-    /**
-     * Loads the interpreter and the vocabulary ahead of [transcribe]. Mapping a
-     * graph and building its interpreter takes about as long as a short phrase
-     * takes to say, so done while the phrase is being recorded it costs the user
-     * nothing, and done after it they wait for it. Best effort: whatever goes
-     * wrong here goes wrong again in [transcribe], which is where it is reported.
-     * Call on a background dispatcher only.
-     */
-    override fun warm(modelFile: File, vocabFile: File) {
-        lock.lock()
-        try {
-            runCatching {
-                obtainVocab(vocabFile)
-                obtainInterpreter(modelFile)
-            }.onFailure { releaseLocked() }
-        } finally {
-            lock.unlock()
-        }
-    }
-
-    override fun transcribeNpu(
-        npuModel: File,
-        dispatchDir: File,
-        vocabFile: File,
-        pcm: FloatArray,
-        translate: Boolean,
-        langToken: Int?,
-    ): String {
-        lock.lock()
-        try {
-            val voc = obtainVocab(vocabFile)
-            val graph = obtainNpu(npuModel, dispatchDir)
-            if (voc.nMel * WhisperMel.MEL_LEN != graph.melValues) {
-                throw WhisperException(R.string.core_voice_whisper_mel_bins_error, (graph.melValues / WhisperMel.MEL_LEN).toString())
-            }
-            graph.mel.writeFloat(WhisperMel.compute(pcm, voc.filters, voc.nFft, voc.nMel))
-            graph.model.run(mapOf(NPU_MEL to graph.mel), mapOf(NPU_OUTPUT to graph.features), NPU_ENCODE)
-
-            val eot = voc.eot
-            val n = graph.positions
-            val ids = IntArray(n)
-            var length = 0
-            // Greedy over a range of the logits at the last filled position.
-            fun next(from: Int, until: Int): Int {
-                graph.tokens.writeInt(ids)
-                graph.model.run(
-                    mapOf(NPU_FEATURES to graph.features, NPU_TOKENS to graph.tokens, NPU_MASK to graph.mask),
-                    mapOf(NPU_OUTPUT to graph.logits),
-                    NPU_DECODE,
-                )
-                val logits = graph.logits.readFloat()
-                val row = (length - 1) * graph.vocabulary
-                var best = from
-                for (token in from until minOf(until, graph.vocabulary)) {
-                    if (logits[row + token] > logits[row + best]) best = token
-                }
-                return best
-            }
-            ids[length++] = eot + SOT_OFFSET
-            // Read before the slot is taken: next() looks at the last filled position.
-            val language = langToken ?: next(eot + FIRST_LANGUAGE_OFFSET, eot + TRANSLATE_OFFSET)
-            ids[length++] = language
-            ids[length++] = eot + if (translate) TRANSLATE_OFFSET else TRANSCRIBE_OFFSET
-            ids[length++] = eot + NO_TIMESTAMPS_OFFSET
-            val prompt = length
-            // Text tokens or the end of the transcript; never a timestamp or
-            // another special token, which this prompt does not ask for.
-            while (length < n) {
-                val token = next(0, eot + 1)
-                if (token == eot) break
-                ids[length++] = token
-            }
-            return voc.decode(ids.copyOfRange(prompt, length)).trim()
-        } catch (e: Throwable) {
-            releaseNpuLocked()
-            throw e
-        } finally {
-            lock.unlock()
-        }
-    }
-
-    override fun warmNpu(npuModel: File, dispatchDir: File, vocabFile: File) {
-        lock.lock()
-        try {
-            obtainVocab(vocabFile)
-            obtainNpu(npuModel, dispatchDir)
-        } catch (e: Throwable) {
-            releaseNpuLocked()
-            throw e
-        } finally {
-            lock.unlock()
-        }
-    }
 
     /**
      * The NPU build on CompiledModel, loaded once and kept until another file
@@ -385,15 +219,6 @@ class LitertWhisperRuntime : WhisperRuntime {
             putInt(value)
             rewind()
         }
-
-    private fun obtainVocab(vocabFile: File): WhisperVocab {
-        vocab?.let { if (loadedVocabPath == vocabFile.path) return it }
-        val multilingual = !vocabFile.name.contains("_en", ignoreCase = true)
-        return WhisperVocab.load(vocabFile, multilingual).also {
-            vocab = it
-            loadedVocabPath = vocabFile.path
-        }
-    }
 
     private fun obtainInterpreter(modelFile: File): Interpreter {
         interpreter?.let { if (loadedModelPath == modelFile.path) return it }

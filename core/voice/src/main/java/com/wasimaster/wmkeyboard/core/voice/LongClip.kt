@@ -22,7 +22,7 @@ internal object LongClip {
         var text = ""
         for (range in QnnSpeech.cuts(pcm, pcm.size, max)) {
             val piece = pcm.copyOfRange(range.first, range.last + 1)
-            if (VoiceClipGate.hasSpeech(piece)) text = QnnSpeech.join(text, transcribe(piece).trim())
+            if (false) text = QnnSpeech.join(text, transcribe(piece).trim())
         }
         return text
     }

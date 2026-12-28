@@ -54,9 +54,6 @@ data class Recurrence(
 ) {
     val isCustom: Boolean get() = custom != null
 
-    /** Whether this is the Monday-to-Friday weekly rule. */
-    val isWorkdays: Boolean get() = frequency == Frequency.WEEKLY && interval == 1 && weekdays == WORKDAYS
-
     /**
      * The rule after the start moved from [from] to [to]: a weekly rule on
      * exactly the old weekday, or a monthly one on its nth weekday, follows

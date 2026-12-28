@@ -62,60 +62,6 @@ import com.wasimaster.wmkeyboard.ime.wmchroma.ChromaDescribed
 import com.wasimaster.wmkeyboard.ime.wmchroma.ChromaLibrary
 import com.wasimaster.wmkeyboard.ime.wmchroma.ChromaPhase
 
-/**
- * The WM Chroma tool: Pick from screen in the header, then recent colours, the tray and every
- * saved palette as rows of swatches. A tap types the colour in WM Chroma's copy format; a hold
- * lists its other formats to type one of those instead.
- */
-@Composable
-internal fun ChromaPanel(
-    state: KeyboardUiState,
-    callbacks: ChromaCallbacks,
-    onClose: () -> Unit,
-) {
-    val ui by callbacks.state.collectAsState()
-    val act = callbacks.onAction
-    FullBleedTool(
-        state = state,
-        title = "",
-        onClose = onClose,
-        headerActions = { Header(ui.phase is ChromaPhase.Ready, act) },
-    ) {
-        Box(Modifier.fillMaxSize()) {
-            when (val phase = ui.phase) {
-                ChromaPhase.Loading -> CircularProgressIndicator(
-                    modifier = Modifier.align(Alignment.Center).size(24.dp),
-                    strokeWidth = 2.dp,
-                    color = LocalKbTheme.current.accent,
-                )
-                ChromaPhase.Missing -> EmptyState(
-                    icon = Icons.Outlined.Palette,
-                    title = stringResource(R.string.ime_wmchroma_missing_title),
-                    body = stringResource(R.string.ime_wmchroma_missing_body),
-                ) {
-                    PillButton(stringResource(R.string.ime_wmchroma_get), icon = Icons.Outlined.Download, primary = true) { act(ChromaAction.GetApp) }
-                }
-                ChromaPhase.Off -> EmptyState(
-                    icon = Icons.Outlined.Palette,
-                    title = stringResource(R.string.ime_wmchroma_off_title),
-                    body = stringResource(R.string.ime_wmchroma_off_body),
-                ) {
-                    PillButton(stringResource(R.string.ime_wmchroma_open), icon = Icons.Outlined.OpenInNew, primary = true) { act(ChromaAction.OpenApp) }
-                }
-                ChromaPhase.Failed -> EmptyState(
-                    icon = Icons.Outlined.Palette,
-                    title = stringResource(R.string.ime_wmchroma_failed_title),
-                    body = stringResource(R.string.ime_wmchroma_failed_body),
-                ) {
-                    PillButton(stringResource(R.string.ime_wmchroma_retry), icon = Icons.Outlined.Refresh) { act(ChromaAction.Retry) }
-                }
-                is ChromaPhase.Ready -> Library(phase.library, act)
-            }
-            ui.formats?.let { FormatsBar(it, act, Modifier.align(Alignment.BottomCenter)) }
-        }
-    }
-}
-
 @Composable
 private fun RowScope.Header(ready: Boolean, act: (ChromaAction) -> Unit) {
     PanelHeaderChips {
@@ -127,39 +73,6 @@ private fun RowScope.Header(ready: Boolean, act: (ChromaAction) -> Unit) {
         description = stringResource(R.string.ime_wmchroma_settings_desc),
         active = false,
     ) { act(ChromaAction.OpenSettings) }
-}
-
-@Composable
-private fun Library(library: ChromaLibrary, act: (ChromaAction) -> Unit) {
-    if (library.recent.isEmpty() && library.tray.isEmpty() && library.palettes.all { it.swatches.isEmpty() }) {
-        EmptyState(
-            icon = Icons.Outlined.Colorize,
-            title = stringResource(R.string.ime_wmchroma_empty_title),
-            body = stringResource(R.string.ime_wmchroma_empty_body),
-        ) {
-            PillButton(stringResource(R.string.ime_wmchroma_pick), icon = Icons.Outlined.Colorize, primary = true) { act(ChromaAction.Pick) }
-        }
-        return
-    }
-    val recent = stringResource(R.string.ime_wmchroma_recent)
-    val tray = stringResource(R.string.ime_wmchroma_tray)
-    val rows = buildList {
-        if (library.recent.isNotEmpty()) add(recent to library.recent)
-        if (library.tray.isNotEmpty()) add(tray to library.tray)
-        library.palettes.filter { it.swatches.isNotEmpty() }.forEach { add(it.name to it.swatches) }
-    }
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 8.dp, end = 8.dp, bottom = 64.dp),
-    ) {
-        items(rows.size) { i ->
-            val (name, swatches) = rows[i]
-            SectionLabel(name)
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)) {
-                items(swatches) { c -> Swatch(c, act) }
-            }
-        }
-    }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -181,34 +94,3 @@ private fun Swatch(colour: ChromaColour, act: (ChromaAction) -> Unit) {
     )
 }
 
-/** A held colour's formats, along the bottom: a tap types that one. */
-@Composable
-private fun FormatsBar(described: ChromaDescribed, act: (ChromaAction) -> Unit, modifier: Modifier) {
-    val kb = LocalKbTheme.current
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(kb.board)
-            .padding(horizontal = 8.dp, vertical = 6.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(Modifier.size(18.dp).clip(CircleShape).background(Color(described.colour.argb)).border(1.dp, kb.secondaryText.copy(alpha = 0.3f), CircleShape))
-            Text(
-                described.colour.name.ifBlank { described.colour.text },
-                color = kb.suggestionText,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            ToolPanelChip(stringResource(R.string.ime_wmchroma_close_formats)) { act(ChromaAction.CloseFormats) }
-        }
-        Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()).padding(top = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            described.formats.forEach { f -> ToolPanelChip(f.text) { act(ChromaAction.Insert(f.text)) } }
-        }
-    }
-}

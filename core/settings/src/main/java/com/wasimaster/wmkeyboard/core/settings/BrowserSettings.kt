@@ -20,7 +20,6 @@ data class BrowserSettings(
         const val DEFAULT_ZOOM = 100
         const val MIN_ZOOM = 50
         const val MAX_ZOOM = 200
-        const val ZOOM_STEP = 10
 
         /** More than anybody scrolls through, and still a few tens of KB of preferences. */
         const val MAX_BOOKMARKS = 300

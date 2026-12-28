@@ -9,7 +9,6 @@ import com.wasimaster.wmkeyboard.BuildConfig
 import com.wasimaster.wmkeyboard.R
 import com.wasimaster.wmkeyboard.app.updates.UpdateChannel
 import com.wasimaster.wmkeyboard.common.R as CommonR
-import com.wasimaster.wmkeyboard.core.barcode.BarcodeEngine
 import com.wasimaster.wmkeyboard.core.settings.AutomationPermission
 import com.wasimaster.wmkeyboard.core.settings.Extension
 import com.wasimaster.wmkeyboard.core.settings.ScreenVariant
@@ -349,7 +348,7 @@ private fun SearchStrings.providerKindRows(): List<SettingsSearchEntry> =
 /** Whether this build has [type] at all; see [providerKindRows]. */
 private fun providerKindIndexed(type: ProviderType): Boolean = when (type.id) {
     ProviderTypes.ML_KIT.id -> OnDeviceTranslator.offered
-    ProviderTypes.BERGAMOT.id -> BergamotTranslator.available
+    ProviderTypes.BERGAMOT.id -> false
     ProviderTypes.NLLB.id -> NllbTranslator.available
     else -> true
 }
@@ -2601,7 +2600,7 @@ private fun SearchStrings.toolPageRowsA(): List<SettingsSearchEntry> = listOfNot
         ToolbarTool.HANDWRITING,
         R.string.tooldetail_handwriting_zinnia_title,
         R.string.tooldetail_handwriting_zinnia_subtitle,
-    ).takeIf { HandwritingModels.mlKitInBuild },
+    ).takeIf { false },
     toolEntry(ToolbarTool.HANDWRITING, R.string.tooldetail_handwriting_pen_width_title),
     toolEntry(ToolbarTool.HANDWRITING, R.string.tooldetail_handwriting_pen_color_title, R.string.tooldetail_handwriting_pen_color_subtitle),
     toolEntry(ToolbarTool.HANDWRITING, R.string.tooldetail_handwriting_ink_fade_title, R.string.tooldetail_handwriting_ink_fade_subtitle),
@@ -2752,7 +2751,7 @@ private fun SearchStrings.toolPageRowsB(): List<SettingsSearchEntry> = listOfNot
     toolEntry(ToolbarTool.OCR, R.string.tooldetail_ocr_packs_header),
     // A choice only where ML Kit's reader can run; elsewhere zxing-cpp is all there is.
     toolEntry(ToolbarTool.QR_SCAN, R.string.tooldetail_qr_scan_zxing_title, R.string.tooldetail_qr_scan_zxing_subtitle)
-        .takeIf { BarcodeEngine.mlKitUsable },
+        .takeIf { false },
     toolEntry(ToolbarTool.QR_SCAN, R.string.tooldetail_qr_scan_auto_title, R.string.tooldetail_qr_scan_auto_subtitle),
     toolEntry(ToolbarTool.QR_SCAN, R.string.tooldetail_qr_scan_keep_title, R.string.tooldetail_qr_scan_keep_subtitle),
     toolEntry(ToolbarTool.QR_SCAN, R.string.tooldetail_qr_scan_haptics_title, R.string.tooldetail_qr_scan_haptics_subtitle),
@@ -3080,7 +3079,7 @@ private fun SearchStrings.translateEngineRows(): List<SettingsSearchEntry> =
             providerEntry(ProviderTool.TRANSLATE, ProviderTypes.ML_KIT, R.string.tooldetail_translate_models_group)
                 .takeIf { OnDeviceTranslator.offered },
             providerEntry(ProviderTool.TRANSLATE, ProviderTypes.BERGAMOT, R.string.tooldetail_translate_bergamot_group)
-                .takeIf { BergamotTranslator.available },
+                .takeIf { false },
             providerEntry(ProviderTool.TRANSLATE, ProviderTypes.NLLB, R.string.tooldetail_translate_nllb_group)
                 .takeIf { NllbTranslator.available },
         )
@@ -3442,7 +3441,7 @@ private fun SearchStrings.otherRows(): List<SettingsSearchEntry> {
         access(R.string.accessibility_screen_transitions_title, R.string.accessibility_screen_transitions_subtitle),
         access(R.string.accessibility_keyboard_preview_title, R.string.accessibility_keyboard_preview_subtitle),
         access(R.string.favourites_button_title, R.string.favourites_button_subtitle),
-        access(R.string.picture_pick_apps_title, R.string.picture_pick_apps_subtitle),
+        // [strip] picker
         entry(
             R.string.toolai_hub_chat_button_everywhere_title,
             R.string.toolai_hub_chat_button_everywhere_subtitle,

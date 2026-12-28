@@ -510,19 +510,6 @@ internal class KbStepsImpl(override val rule: ComposeTestRule) : KbSteps {
             else rule.onAllNodesWithContentDescription(label, substring = substring).onFirst()
         }
 
-    override fun drag(label: String, dx: Float, dy: Float, holdMillis: Long) {
-        val node = byTextOrDescription(label)
-        node.performTouchInput { down(center) }
-        if (holdMillis > 0) {
-            rule.mainClock.advanceTimeBy(holdMillis)
-            repeat(3) { tick() }
-        }
-        node.performTouchInput {
-            repeat(8) { moveBy(androidx.compose.ui.geometry.Offset(dx / 8, dy / 8)) }
-        }
-        repeat(6) { tick() }
-    }
-
     override fun holdDescription(description: String, millis: Long) {
         val node = rule.onAllNodesWithContentDescription(description, substring = true).onFirst()
         node.performTouchInput { down(center) }
@@ -541,15 +528,6 @@ internal class KbStepsImpl(override val rule: ComposeTestRule) : KbSteps {
         // way the platform would.
         service.onUpdateSelection(before.length, before.length, start, start + text.length, -1, -1)
         settle()
-    }
-
-    override fun hardwareKey(keyCode: Int, meta: Int) {
-        val now = android.os.SystemClock.uptimeMillis()
-        val down = android.view.KeyEvent(now, now, android.view.KeyEvent.ACTION_DOWN, keyCode, 0, meta)
-        val up = android.view.KeyEvent(now, now + 30, android.view.KeyEvent.ACTION_UP, keyCode, 0, meta)
-        service.onKeyDown(keyCode, down)
-        service.onKeyUp(keyCode, up)
-        tick()
     }
 
     override fun sensorEvent(type: Int, vararg values: Float) {

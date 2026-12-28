@@ -57,7 +57,6 @@ import com.wasimaster.wmkeyboard.ime.ui.LocalKbTheme
 import com.wasimaster.wmkeyboard.ime.ui.PanelFocusTarget
 import com.wasimaster.wmkeyboard.ime.ui.cardShape
 import com.wasimaster.wmkeyboard.ime.ui.chipBorder
-import com.wasimaster.wmkeyboard.ime.ui.clock.ClockSwitch
 import com.wasimaster.wmkeyboard.ime.ui.clock.digits
 import com.wasimaster.wmkeyboard.ime.ui.focusRing
 import com.wasimaster.wmkeyboard.ime.ui.frostGlass
@@ -214,10 +213,7 @@ internal fun EntityTile(
 private fun TileTrailing(tile: HaTile, on: Boolean, confirmRisky: Boolean, act: (HaAction) -> Unit) {
     val kb = LocalKbTheme.current
     when {
-        tile.hasSwitch && !(confirmRisky && tile.risky) -> ClockSwitch(
-            on = on,
-            description = stringResource(R.string.ime_ha_tile_switch_desc, tile.name),
-        ) { act(HaAction.Toggle(tile.id, it)) }
+        tile.hasSwitch && !(confirmRisky && tile.risky) -> Unit
         tile.value != null -> Text(
             tile.value,
             color = kb.suggestionText,

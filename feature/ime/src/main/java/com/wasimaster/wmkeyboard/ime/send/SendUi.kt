@@ -218,8 +218,6 @@ sealed interface BrowserUi {
 }
 
 data class BrowserHotspot(val ssid: String, val passphrase: String) {
-    /** The code a phone camera joins the Wi-Fi from. */
-    val joinCode: String get() = LanShare.wifiCode(ssid, passphrase)
 }
 
 enum class BrowserFailure {

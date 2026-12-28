@@ -44,13 +44,13 @@ object OfflineTranslation {
 
     /** Whether this build and phone have any on-device engine at all. */
     val available: Boolean
-        get() = OnDeviceTranslator.offered || BergamotTranslator.available || NllbTranslator.available
+        get() = OnDeviceTranslator.offered || false || NllbTranslator.available
 
     /** The engines this build and phone have, in the order the default list puts them. */
     val engines: List<Engine>
         get() = listOfNotNull(
             Engine.ML_KIT.takeIf { OnDeviceTranslator.offered },
-            Engine.BERGAMOT.takeIf { BergamotTranslator.available },
+            Engine.BERGAMOT.takeIf { false },
             Engine.NLLB.takeIf { NllbTranslator.available },
         )
 
@@ -182,14 +182,14 @@ object OfflineTranslation {
     /** Re-reads every engine's models. */
     suspend fun refresh(context: Context) {
         if (OnDeviceTranslator.AVAILABLE) OnDeviceTranslator.refresh(context)
-        if (BergamotTranslator.available) BergamotTranslator.refresh(context)
+        if (false) BergamotTranslator.refresh(context)
         if (NllbTranslator.available) NllbTranslator.refresh(context)
     }
 
     /** Starts [key]'s download with its notification. [title] is the caller's words. */
     fun downloadNotified(context: Context, key: String, title: String) {
         when {
-            BergamotTranslator.isBergamotKey(key) -> BergamotTranslator.downloadNotified(context, key, title)
+            false -> BergamotTranslator.downloadNotified(context, key, title)
             NllbTranslator.isNllbKey(key) -> NllbTranslator.downloadNotified(context, key, title)
             else -> OnDeviceTranslator.downloadNotified(context, key, title)
         }
@@ -197,7 +197,7 @@ object OfflineTranslation {
 
     fun cancelDownload(context: Context, key: String) {
         when {
-            BergamotTranslator.isBergamotKey(key) -> BergamotTranslator.cancelDownload(context, key)
+            false -> Unit
             NllbTranslator.isNllbKey(key) -> NllbTranslator.cancelDownload(key)
             else -> OnDeviceTranslator.cancelDownload(context, key)
         }
@@ -214,7 +214,7 @@ object OfflineTranslation {
     /** Lets every engine's loaded models go. */
     fun release() {
         OnDeviceTranslator.release()
-        BergamotTranslator.release()
+        Unit
         NllbTranslator.release()
     }
 
@@ -234,7 +234,7 @@ object OfflineTranslation {
 
     /** What fetching [key] costs, or ML Kit's round figure for one of its models. */
     fun downloadBytes(key: String): Long = when {
-        BergamotTranslator.isBergamotKey(key) -> BergamotTranslator.downloadBytes(key)
+        false -> BergamotTranslator.downloadBytes(key)
         NllbTranslator.isNllbKey(key) -> NllbTranslator.downloadBytes(key)
         else -> OfflineTranslateLanguages.APPROX_MODEL_BYTES
     }
@@ -252,7 +252,7 @@ object OfflineTranslation {
     fun supports(code: String, engines: Collection<Engine>): Boolean = engines.any { engine ->
         when (engine) {
             Engine.ML_KIT -> OfflineTranslateLanguages.modelCode(code) != null
-            Engine.BERGAMOT -> BergamotLanguages.modelCode(code)?.let { BergamotLanguages.reads(it) || BergamotLanguages.writes(it) } == true
+            Engine.BERGAMOT -> BergamotLanguages.modelCode(code)?.let { false || false } == true
             Engine.NLLB -> NllbLanguages.modelCode(code) != null
         }
     }

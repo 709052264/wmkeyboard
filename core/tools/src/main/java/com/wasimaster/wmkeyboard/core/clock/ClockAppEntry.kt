@@ -27,16 +27,6 @@ object ClockAppEntry {
     /** The alias of the app's tool screen that answers Android's intent. Not named like a tool's app-list entry. */
     const val ALIAS = "com.wasimaster.wmkeyboard.app.ClockAppEntry"
 
-    /** Whether an app other than this one shows alarms when Android asks. */
-    fun hasOtherClockApp(context: Context): Boolean {
-        // Both flags: before the first unlock the plain query leaves out the
-        // apps that cannot run yet, and the phone's clock could be one.
-        val flags = PackageManager.MATCH_DEFAULT_ONLY or
-            PackageManager.MATCH_DIRECT_BOOT_AWARE or PackageManager.MATCH_DIRECT_BOOT_UNAWARE
-        return context.packageManager.queryIntentActivities(Intent(AlarmClock.ACTION_SHOW_ALARMS), flags)
-            .any { it.activityInfo?.packageName != context.packageName }
-    }
-
     /** Puts [ALIAS] in step with the phone's apps, off the main thread. Free for anyone who never used the clock. */
     fun sync(context: Context) {
         val app = context.applicationContext ?: context

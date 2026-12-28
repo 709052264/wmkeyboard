@@ -120,7 +120,6 @@ data class GallerySettings(
         const val MIN_SELECTION = 1
         const val MAX_SELECTION = 100
 
-        val SELECTION_CHOICES: List<Int> = listOf(1, 5, 10, 20, 50, 100)
     }
 }
 

@@ -81,10 +81,6 @@ internal fun durationText(ms: Long): String {
     return if (h > 0) "%d:%02d:%02d".format(Locale.ROOT, h, m, s) else "%d:%02d".format(Locale.ROOT, m, s)
 }
 
-/** A byte count the way Android's Files app says it. */
-@Composable
-internal fun sizeText(bytes: Long): String = Formatter.formatShortFileSize(LocalContext.current, bytes.coerceAtLeast(0))
-
 /** "October 2026": the fast scroller's bubble. */
 @Composable
 internal fun monthText(dateMs: Long): String =
@@ -210,89 +206,6 @@ internal fun PhotoButton(
     }
 }
 
-/**
- * A slider in the editor's colours. [twoWay] fills from the middle, for the
- * sliders whose zero is "unchanged"; a double tap puts it back to [reset].
- */
-@Composable
-internal fun GallerySlider(
-    value: Float,
-    range: ClosedFloatingPointRange<Float>,
-    modifier: Modifier = Modifier,
-    twoWay: Boolean = false,
-    reset: Float = if (twoWay) 0f else range.start,
-    description: String = "",
-    onChange: (Float) -> Unit,
-    onDone: (Float) -> Unit,
-) {
-    val kb = LocalKbTheme.current
-    var width by remember { mutableFloatStateOf(1f) }
-    var live by remember { mutableFloatStateOf(value) }
-    val change by rememberUpdatedState(onChange)
-    val done by rememberUpdatedState(onDone)
-    val span = range.endInclusive - range.start
-    fun valueAt(x: Float) = (range.start + (x / width).coerceIn(0f, 1f) * span)
-    Box(
-        modifier
-            .height(36.dp)
-            .fillMaxWidth()
-            .semantics { contentDescription = description }
-            .onSizeChanged { width = it.width.toFloat().coerceAtLeast(1f) }
-            .pointerInput(range) {
-                detectTapGestures(
-                    onDoubleTap = {
-                        live = reset
-                        done(reset)
-                    },
-                    onTap = {
-                        live = valueAt(it.x)
-                        done(live)
-                    },
-                )
-            }
-            .pointerInput(range) {
-                detectHorizontalDragGestures(
-                    onDragStart = { live = valueAt(it.x); change(live) },
-                    onDragEnd = { done(live) },
-                    onDragCancel = { done(live) },
-                ) { change2, _ ->
-                    live = valueAt(change2.position.x)
-                    change(live)
-                }
-            },
-        contentAlignment = Alignment.CenterStart,
-    ) {
-        Canvas(Modifier.fillMaxWidth().height(36.dp)) {
-            val y = size.height / 2f
-            val track = 4.dp.toPx()
-            val f = ((value - range.start) / span).coerceIn(0f, 1f)
-            drawRoundRect(
-                color = kb.secondaryText.copy(alpha = 0.35f),
-                topLeft = Offset(0f, y - track / 2),
-                size = Size(size.width, track),
-                cornerRadius = CornerRadius(track),
-            )
-            val from = if (twoWay) ((reset - range.start) / span) * size.width else 0f
-            val to = f * size.width
-            drawRoundRect(
-                color = kb.accent,
-                topLeft = Offset(minOf(from, to), y - track / 2),
-                size = Size(abs(to - from), track),
-                cornerRadius = CornerRadius(track),
-            )
-            if (twoWay) drawCircle(kb.secondaryText, radius = 2.dp.toPx(), center = Offset(from, y))
-            drawCircle(Color.White, radius = 9.dp.toPx(), center = Offset(to, y))
-            drawCircle(kb.accent, radius = 6.dp.toPx(), center = Offset(to, y))
-        }
-    }
-}
-
-/** A slider's value as the label beside it: "+35", "-12", "0". */
-internal fun signedPercent(v: Float, twoWay: Boolean): String {
-    val p = (v * 100).roundToInt()
-    return if (twoWay && p > 0) "+$p" else p.toString()
-}
-
 /** The colour row: a ring of swatches, the picked one ringed. */
 @Composable
 internal fun ColorRow(colors: List<Int>, selected: Int, modifier: Modifier = Modifier, onPick: (Int) -> Unit) {
@@ -374,4 +287,3 @@ internal fun Modifier.zoomAndPan(
 
 internal const val ZOOM_EPSILON = 0.01f
 internal const val MAX_ZOOM = 6f
-internal const val DOUBLE_TAP_ZOOM = 2.5f

@@ -100,7 +100,7 @@ object WaStickersFile {
         runCatching {
             ZipInputStream(input.buffered()).use { zip ->
                 var count = 0
-                while (count++ < StickerArchive.MAX_ENTRIES) {
+                while (count++ < 500) {
                     val entry = zip.nextEntry ?: break
                     if (entry.isDirectory) continue
                     names += entry.name

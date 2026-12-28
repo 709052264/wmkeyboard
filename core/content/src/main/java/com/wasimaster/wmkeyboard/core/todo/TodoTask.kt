@@ -55,7 +55,6 @@ data class TodoTask(
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val snoozedUntil: Long? = null,
 ) {
-    val isSubtask: Boolean get() = parentId != null
 
     /** Open and past its due time. An all-day task is overdue from the day after. */
     fun overdue(now: Long): Boolean {
@@ -73,15 +72,6 @@ data class TodoTask(
 @Serializable
 data class TodoRepeat(val every: Int, val unit: TodoRepeatUnit) {
     companion object {
-        /** What the keyboard's panel steps through. */
-        val OFFERED: List<TodoRepeat> = listOf(
-            TodoRepeat(30, TodoRepeatUnit.MINUTE),
-            TodoRepeat(1, TodoRepeatUnit.HOUR),
-            TodoRepeat(1, TodoRepeatUnit.DAY),
-            TodoRepeat(1, TodoRepeatUnit.WEEK),
-            TodoRepeat(1, TodoRepeatUnit.MONTH),
-            TodoRepeat(1, TodoRepeatUnit.YEAR),
-        )
     }
 }
 

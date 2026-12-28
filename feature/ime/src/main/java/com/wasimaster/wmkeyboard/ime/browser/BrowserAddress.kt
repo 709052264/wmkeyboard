@@ -16,9 +16,6 @@ sealed interface AddressInput {
     data object Empty : AddressInput
 }
 
-/** What the mark beside an address says about how the page travels. */
-enum class PageSecurity { SECURE, NOT_SECURE, NONE }
-
 /** What becomes of an address a page wants to go to. */
 enum class LinkVerdict {
     /** The browser's own to open. */
@@ -118,12 +115,6 @@ object BrowserAddress {
         val at = authority(url.substringAfter(SCHEME_MARK, "")).substringAfterLast('@')
         val port = if (at.startsWith('[')) at.substringAfter("]:", "") else at.substringAfter(':', "")
         return port.toIntOrNull() ?: -1
-    }
-
-    fun securityOf(url: String): PageSecurity = when (schemeOf(url)) {
-        "https" -> PageSecurity.SECURE
-        "http" -> PageSecurity.NOT_SECURE
-        else -> PageSecurity.NONE
     }
 
     /** An address as the bar shows it at rest: no scheme, no `www.`, no lone closing slash. */

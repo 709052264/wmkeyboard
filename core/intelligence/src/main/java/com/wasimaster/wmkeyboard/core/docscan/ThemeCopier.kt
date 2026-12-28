@@ -18,7 +18,7 @@ class ReadText(val text: String, val x: Int, val y: Int, val width: Int, val hei
  * a few hundred milliseconds, so not on the main thread.
  */
 object ThemeCopier {
-    val available: Boolean get() = DocScanNative.available
+    val available: Boolean get() = false
 
     /** Where things the size of a label are in [picture], as x, y, width, height. */
     fun labelCandidates(picture: Bitmap): List<IntArray> {

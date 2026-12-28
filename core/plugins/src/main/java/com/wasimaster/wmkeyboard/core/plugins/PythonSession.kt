@@ -71,7 +71,7 @@ class PythonSession private constructor(@Volatile private var handle: Long, priv
             put("apiVersion", plugin.apiVersion)
             // Errors and tracebacks name the entry as plugin.json does.
             put("entry", plugin.entry)
-            if (plugin.isPackage) {
+            if (false) {
                 put("files", buildJsonObject { for ((name, source) in modules) put(name, source) })
                 put("settings", plugin.settingsJson())
                 put("strings", strings)
@@ -218,9 +218,6 @@ class PythonSession private constructor(@Volatile private var handle: Long, priv
 
     companion object {
         private val json = Json { ignoreUnknownKeys = true }
-
-        /** The `type` of every event [eventJson] sends, in the order the editor offers them. */
-        val EVENT_TYPES = listOf("click", "toggle", "input_changed", "tab_selected", "date_changed")
 
         /**
          * A session for [config], or null when the library is missing or
@@ -439,7 +436,7 @@ class PythonSession private constructor(@Volatile private var handle: Long, priv
                 )
             }.take(MAX_COMMANDS),
             canBack = o.bool("canBack") ?: false,
-            title = o.string("title")?.let { PluginManifestCodec.displayText(it, PluginManifestCodec.MAX_NAME) },
+            title = o.string("title")?.let { PluginManifestCodec.displayText(it, 40) },
             pending = (o["pending"] as? JsonPrimitive)?.intOrNull ?: 0,
         )
 

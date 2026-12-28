@@ -59,14 +59,6 @@ class FilePlugins(
     /** The preview [key] names, when it may still run. */
     fun preview(key: String): PluginPreviewRef? = tables().previews.firstOrNull { it.key == key }
 
-    /** A plugin grammar for a file called [name], or null. */
-    fun grammarFor(name: String): PluginSyntax.Grammar? =
-        tables().syntax.firstOrNull { it.syntax.matches(name) }?.let(PluginSyntax::grammar)
-
-    /** A plugin grammar for a code block's [language] (a file extension), or null. */
-    fun grammarForLanguage(language: String): PluginSyntax.Grammar? =
-        if (language.isBlank()) null else tables().syntax.firstOrNull { it.syntax.answers(language) }?.let(PluginSyntax::grammar)
-
     /**
      * Runs converters. No host services at all: a converter reaches no
      * network, field, clipboard or file beyond the request it is handed.
@@ -74,13 +66,6 @@ class FilePlugins(
     private val converter by lazy {
         PluginProviderRunner(store, services = PluginServices.NONE, limit = PluginConverters.LIMIT, words = { it.resolve(context) })
     }
-
-    /** Whether a plugin that is on offers a converter: the selection menu shows Convert… only then. */
-    fun hasConverters(): Boolean = tables().converters.isNotEmpty()
-
-    /** The converters that take every one of [entries], the closest fit first. */
-    fun convertersFor(entries: List<FileEntry>): List<PluginProviderRef> =
-        PluginConverters.choicesFor(tables().converters, entries.map { it.name to it.mime.ifEmpty { null } })
 
     /**
      * Asks converter [key] with [request]. Blocking, never on the main thread.

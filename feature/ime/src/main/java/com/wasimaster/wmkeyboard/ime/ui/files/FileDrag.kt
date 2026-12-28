@@ -96,35 +96,3 @@ internal class FileDrag {
 
 internal val LocalFileDrag = staticCompositionLocalOf { FileDrag() }
 
-/** What the finger carries: how many, or over a folder, where they would go. [origin] is the panel's own place in the root. */
-@Composable
-internal fun FileDragChip(drag: FileDrag, origin: Offset, modifier: Modifier = Modifier) {
-    if (drag.at == null) return
-    val kb = LocalKbTheme.current
-    val target = drag.target
-    val count = drag.ui.selection.size
-    val text = if (target != null) {
-        stringResource(R.string.ime_files_move_to, target.label)
-    } else {
-        pluralStringResource(R.plurals.ime_files_selected, count, count)
-    }
-    val bg = if (target != null) kb.accent else kb.popup
-    val fg = if (target != null) maxContrastOn(kb.accent) else kb.popupText
-    Row(
-        modifier
-            .absoluteOffset {
-                // Above the finger, which would cover it otherwise.
-                val p = (drag.at ?: Offset.Zero) - origin
-                IntOffset((p.x - 60.dp.toPx()).roundToInt().coerceAtLeast(0), (p.y - 56.dp.toPx()).roundToInt().coerceAtLeast(0))
-            }
-            .widthIn(max = 220.dp)
-            .clip(RoundedCornerShape(50))
-            .background(bg)
-            .padding(horizontal = 12.dp, vertical = 7.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(Icons.Outlined.OpenWith, contentDescription = null, tint = fg, modifier = Modifier.size(15.dp))
-        Spacer(Modifier.width(6.dp))
-        Text(text, color = fg, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-}

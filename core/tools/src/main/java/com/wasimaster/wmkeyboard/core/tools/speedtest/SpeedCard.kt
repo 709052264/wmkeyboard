@@ -86,15 +86,3 @@ data class SpeedCardSpec(
     val showIp: Boolean = false,
 )
 
-/** The words on the card, in the user's language. The renderer has no resources of its own. */
-data class SpeedCardLabels(
-    val download: String = "Download",
-    val upload: String = "Upload",
-    val ping: String = "Ping",
-    val jitter: String = "Jitter",
-    /** The footer's "than last time" note, with `%s` for the signed percentage. */
-    val vsLast: String = "%s vs last run",
-    val wordmark: String = "WM Keyboard",
-    /** Written where the upload number would be when the run skipped it. */
-    val skipped: String = "—",
-)

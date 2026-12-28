@@ -299,16 +299,6 @@ data class Snippet(
     fun asks(global: MultiExpandMode): Boolean =
         confirm || (hasChoices() && multiExpand.resolve(global) == MultiExpandMode.CHIPS_ONLY)
 
-    /**
-     * This snippet with [expansions] as its expansions: the first becomes
-     * [text] and the rest [alternates]. An empty list changes nothing, since a
-     * snippet with nothing to insert is not a snippet.
-     */
-    fun withExpansions(expansions: List<String>): Snippet {
-        val kept = expansions.filter { it.isNotBlank() }
-        if (kept.isEmpty()) return this
-        return copy(text = kept.first(), alternates = kept.drop(1))
-    }
 }
 
 /**
@@ -561,27 +551,6 @@ class SnippetStore(private val storageFile: File?) {
     }
 
     /**
-     * Writes [edit] into every snippet of folder [folderId] (#1122) and says how
-     * many changed. Ids, order and links stay as they are, so the list before
-     * the call is the undo ([replaceAll]).
-     */
-    @Synchronized
-    fun editFolder(folderId: Long, edit: SnippetBulkEdit): Int {
-        if (edit.isEmpty) return 0
-        var changed = 0
-        for (i in snippets.indices) {
-            val snippet = snippets[i]
-            if (snippet.folderId != folderId) continue
-            val next = edit.applyTo(snippet)
-            if (next == snippet) continue
-            snippets[i] = normalize(next, id = snippet.id, createdAt = snippet.createdAt)
-            changed++
-        }
-        if (changed > 0) lookup = null
-        return changed
-    }
-
-    /**
      * Replaces the whole list with [items], exactly as given.
      *
      * The undo behind a delete. Putting one snippet back is not enough on its
@@ -598,37 +567,6 @@ class SnippetStore(private val storageFile: File?) {
         snippets.clear()
         snippets.addAll(items)
         lookup = null
-    }
-
-    /**
-     * Stores the whole list a [SnippetText.Plan] worked out, in its order:
-     * the folders it names that do not exist yet are made, new snippets get
-     * fresh ids and the links to them follow, and everything is normalised as
-     * [update] would. Returns the folders made, so an undo can take them away.
-     */
-    @Synchronized
-    fun replaceFromText(plan: SnippetText.Plan, now: Long = System.currentTimeMillis()): List<SnippetFolder> {
-        val made = plan.newFolders.map { addFolder(it, now = now) }
-        val ids = HashMap<Long, Long>()
-        for (snippet in plan.snippets) {
-            if (snippet.id > 0) continue
-            val id = freshId(nextId, now)
-            nextId = id + 1
-            ids[snippet.id] = id
-        }
-        val out = plan.snippets.map { snippet ->
-            val id = ids[snippet.id] ?: snippet.id
-            val folderId = if (snippet.folderId < 0) made.getOrNull((-snippet.folderId - 1).toInt())?.id ?: 0L else snippet.folderId
-            normalize(
-                snippet.copy(folderId = folderId, children = snippet.children.map { ids[it] ?: it }),
-                id = id,
-                createdAt = if (snippet.id > 0) snippet.createdAt else now,
-            )
-        }
-        snippets.clear()
-        snippets.addAll(out)
-        lookup = null
-        return made
     }
 
     @Synchronized
@@ -706,89 +644,6 @@ class SnippetStore(private val storageFile: File?) {
         return added
     }
 
-    @Synchronized
-    fun renameFolder(id: Long, name: String) {
-        val index = folders.indexOfFirst { it.id == id }
-        if (index >= 0) folders[index] = folders[index].copy(name = name.trim())
-    }
-
-    /**
-     * Sets the folder's icon, or clears it with null. Appearance only — the
-     * index never reads it, so the lookup stays good.
-     */
-    @Synchronized
-    fun setFolderIcon(id: Long, icon: String?) {
-        val index = folders.indexOfFirst { it.id == id }
-        if (index >= 0) folders[index] = folders[index].copy(icon = icon?.takeIf { it.isNotBlank() })
-    }
-
-    /** Arms or disarms every trigger in the folder. See [SnippetFolder]. */
-    @Synchronized
-    fun setFolderEnabled(id: Long, enabled: Boolean) {
-        val index = folders.indexOfFirst { it.id == id }
-        if (index >= 0 && folders[index].enabled != enabled) {
-            folders[index] = folders[index].copy(enabled = enabled)
-            lookup = null
-        }
-    }
-
-    /**
-     * Deletes a folder. Its snippets survive it and become ungrouped unless
-     * [withSnippets], which is the "delete the pack and everything in it" case.
-     *
-     * Losing a folder must never quietly lose the text inside it, so the
-     * surviving-snippets path is the default and the destructive one has to be
-     * asked for by name.
-     */
-    @Synchronized
-    fun removeFolder(id: Long, withSnippets: Boolean = false) {
-        if (!folders.removeAll { it.id == id }) return
-        if (withSnippets) {
-            val gone = snippets.mapNotNullTo(HashSet()) { if (it.folderId == id) it.id else null }
-            snippets.removeAll { it.folderId == id }
-            unlink(gone)
-        } else {
-            for (i in snippets.indices) {
-                if (snippets[i].folderId == id) snippets[i] = snippets[i].copy(folderId = 0)
-            }
-        }
-        lookup = null
-    }
-
-    /**
-     * Deletes [id] if nothing is left in it.
-     *
-     * What uninstalling a pack does after removing the pack's own snippets: the
-     * folder goes too, unless the user has moved something else into it, in
-     * which case it is now theirs.
-     */
-    @Synchronized
-    fun removeFolderIfEmpty(id: Long) {
-        if (snippets.none { it.folderId == id }) removeFolder(id)
-    }
-
-    /** Rewrites folder order, the order every list of folders draws in. */
-    @Synchronized
-    fun reorderFolders(ids: List<Long>) {
-        val byId = folders.associateBy { it.id }
-        val moved = ids.mapNotNull(byId::get)
-        val movedIds = moved.mapTo(HashSet()) { it.id }
-        val rest = folders.filter { it.id !in movedIds }
-        folders.clear()
-        folders.addAll(moved)
-        folders.addAll(rest)
-    }
-
-    /** Moves one snippet into [folderId], or out of every folder when it is 0. */
-    @Synchronized
-    fun moveToFolder(snippetId: Long, folderId: Long) {
-        val index = snippets.indexOfFirst { it.id == snippetId }
-        if (index >= 0) {
-            snippets[index] = snippets[index].copy(folderId = knownFolder(folderId))
-            lookup = null
-        }
-    }
-
     /** [id] itself when a folder has it, else 0 — no snippet points at nothing. */
     private fun knownFolder(id: Long): Long =
         if (id != 0L && folders.any { it.id == id }) id else 0L
@@ -846,17 +701,6 @@ class SnippetStore(private val storageFile: File?) {
     var triggersPaused: Boolean = false
 
     private val noTriggers by lazy { SnippetIndex.of(emptyList(), MultiExpandMode.CHIPS_ONLY) }
-
-    /**
-     * Tells the store what the app is set to do with a snippet that has several
-     * expansions. Throws the index away, since it partitions on the answer.
-     */
-    @Synchronized
-    fun setMultiExpandMode(mode: MultiExpandMode) {
-        if (multiExpandMode == mode) return
-        multiExpandMode = mode
-        lookup = null
-    }
 
     /** What the app is currently set to. See [setMultiExpandMode]. */
     @Synchronized
@@ -958,22 +802,6 @@ class SnippetStore(private val storageFile: File?) {
         return listOf(first) + all.drop(1).filter { it.text != first.text }
     }
 
-    /**
-     * What tapping into a linked snippet shows: that snippet's own expansions
-     * and, one level further, the snippets it links to.
-     *
-     * The trigger's casing is not carried down. A drill is a choice the user
-     * made after the word was typed, not part of expanding it.
-     */
-    @Synchronized
-    fun drillIn(
-        childId: Long,
-        now: Long = System.currentTimeMillis(),
-        context: Companion.Context = Companion.Context(),
-        blank: Boolean = false,
-    ): List<SnippetCandidate> =
-        item(childId)?.let { candidates(it, now = now, context = context, blank = blank) }.orEmpty()
-
     /** One expansion, by whichever of the two paths the caller is on. */
     private fun expandCandidate(
         raw: String,
@@ -1001,34 +829,8 @@ class SnippetStore(private val storageFile: File?) {
     /** The snippet whose trigger matches [word] exactly (case-insensitive), if any. */
     fun matchTrigger(word: String): Snippet? = index().matchTrigger(word)
 
-    /** [startOfferSnippets]'s last answer, and the index it was read beside. */
-    private var startOffering: Pair<SnippetIndex, List<Snippet>>? = null
-
-    /**
-     * The snippets that may fire which offer themselves by the start of an
-     * expansion ([Snippet.offerFrom]). Read again only when the index is, so
-     * asking on every keystroke costs an identity check.
-     */
-    @Synchronized
-    fun startOfferSnippets(): List<Snippet> {
-        val now = index()
-        startOffering?.let { (from, list) -> if (from === now) return list }
-        val list = if (triggersPaused) emptyList() else armed().filter { it.offerFrom > 0 && it.image == null }
-        startOffering = now to list
-        return list
-    }
-
-    /** True when some snippet offers itself by its start, the strip's gate for reading the field. */
-    fun hasStartOffers(): Boolean = startOfferSnippets().isNotEmpty()
-
-    /** The expansions [typed] is the start of. See [SnippetStarts.find]. */
-    fun matchStarts(typed: String): List<SnippetStarts.Hit> = SnippetStarts.find(startOfferSnippets(), typed)
-
     /** Plain triggers that expand without asking. See [SnippetIndex.expandingTriggers]. */
     fun expandingTriggers(): Set<String> = index().expandingTriggers
-
-    /** True when an expanding trigger opens with a digit. See [SnippetIndex.hasDigitLedTriggers]. */
-    fun hasDigitLedTriggers(): Boolean = index().hasDigitLedTriggers
 
     /** True when any trigger reaches back past its last word, the prefix path's gate. */
     fun hasPrefixTriggers(): Boolean = index().hasPrefixTriggers
@@ -1108,12 +910,6 @@ class SnippetStore(private val storageFile: File?) {
 
     /** True when some plain trigger offers itself instead of expanding. */
     fun hasConfirmTriggers(): Boolean = index().hasConfirmTriggers
-
-    /** True when a word starting with [first] could begin a gated pattern. */
-    fun couldStartPattern(first: Char): Boolean = index().let { it.hasUngated || it.couldStartAt(first) }
-
-    /** Ids of the patterns the app stopped for taking too long. */
-    fun stoppedPatterns(): Set<Long> = index().stopped()
 
     private fun index(): SnippetIndex = if (triggersPaused) noTriggers else lookup ?: build()
 
@@ -1634,9 +1430,6 @@ class SnippetStore(private val storageFile: File?) {
             }
             return out
         }
-
-        /** True when [text] has at least one fill-in field. */
-        fun hasAsks(text: String): Boolean = text.contains('{') && asks(text).isNotEmpty()
 
         /**
          * [text] with every fill-in field replaced by its answer from

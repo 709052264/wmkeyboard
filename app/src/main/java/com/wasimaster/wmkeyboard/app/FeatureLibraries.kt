@@ -30,56 +30,6 @@ import com.wasimaster.wmkeyboard.core.util.safeString
 import com.wasimaster.wmkeyboard.common.R as CommonR
 
 /**
- * The rows for native delivery on the Privacy screen's Downloads group, on a
- * build that has it ([NativeDelivery.active]): F-Droid's opt-in, each vendor
- * licence this build's libraries need, and on the offline build, which cannot
- * download them, where to get every library and the import. Nothing on any
- * other build.
- */
-@Composable
-internal fun FeatureLibrariesRows() {
-    if (!NativeDelivery.active) return
-    if (!InternetPermission.granted) {
-        OfflineLibrariesRow()
-        return
-    }
-    val agreements by NativeConsent.agreements.collectAsState()
-    if (NativeConsent.downloadsNeedOptIn) {
-        var confirmOn by remember { mutableStateOf(false) }
-        val on = NativeConsent.DOWNLOADS in agreements
-        ToggleSetting(
-            R.string.privacy_native_downloads_title,
-            stringResource(
-                if (on) R.string.privacy_native_downloads_on_subtitle else R.string.privacy_native_downloads_off_subtitle,
-            ),
-            on,
-            info = stringResource(R.string.privacy_native_downloads_info),
-        ) { want ->
-            if (want) confirmOn = true else NativeConsent.set(NativeConsent.DOWNLOADS, false)
-        }
-        if (confirmOn) NativeDownloadsConfirmDialog(onDone = { confirmOn = false })
-    }
-    // Only on a Snapdragon: a Dimensity's or a Tensor's NPU runtime is not Qualcomm's.
-    if (com.wasimaster.wmkeyboard.core.localllm.NpuSupport.qnnSoc != null &&
-        NativeDelivery.pins().any { it.licence == NativeConsent.QUALCOMM }
-    ) {
-        var asking by remember { mutableStateOf(false) }
-        val accepted = NativeConsent.QUALCOMM in agreements
-        ToggleSetting(
-            R.string.privacy_qualcomm_licence_title,
-            stringResource(
-                if (accepted) R.string.privacy_qualcomm_licence_accepted else R.string.privacy_qualcomm_licence_not_accepted,
-            ),
-            accepted,
-            info = stringResource(R.string.privacy_qualcomm_licence_info),
-        ) { want ->
-            if (want) asking = true else NativeConsent.set(NativeConsent.QUALCOMM, false)
-        }
-        if (asking) QualcommLicenceDialog(onDone = { asking = false })
-    }
-}
-
-/**
  * F-Droid's opt-in to library downloads, which its inclusion policy wants
  * confirmed with the warning that F-Droid did not check the files. Used by
  * the Privacy row and by a feature's own banner, so turning it on never
@@ -105,72 +55,8 @@ internal fun NativeDownloadsConfirmDialog(onDone: () -> Unit) {
     )
 }
 
-/**
- * Qualcomm's licence, before the phone fetches the QNN runtime for the NPU.
- * The files come straight from Qualcomm's own artifact on Maven Central, so
- * the user receives them under Qualcomm's terms rather than from this
- * project, and says so here. [onDone] is called with whether they accepted;
- * accepting also starts the download of the shared libraries.
- */
-@Composable
-internal fun QualcommLicenceDialog(onDone: (Boolean) -> Unit) {
-    val context = LocalContext.current
-    // The shared libraries plus one chip's pair: what this phone fetches.
-    val bytes = remember {
-        val qualcomm = NativeDelivery.pins().filter { it.licence == NativeConsent.QUALCOMM }
-        val shared = qualcomm.filter { it.gate == "npu" }.sumOf { it.size }
-        val perChip = qualcomm.filter { it.gate != "npu" }.groupBy { it.gate }.values.maxOfOrNull { g -> g.sumOf { it.size } }
-        shared + (perChip ?: 0L)
-    }
-    AlertDialog(
-        onDismissRequest = { onDone(false) },
-        title = { Text(stringResource(R.string.privacy_qualcomm_licence_dialog_title)) },
-        text = {
-            Text(stringResource(R.string.privacy_qualcomm_licence_dialog_body, Formatter.formatShortFileSize(context, bytes)))
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                NativeConsent.set(NativeConsent.QUALCOMM, true)
-                (NativeDelivery.gate("npu") as? DownloadedModuleGate)?.requestInstall()
-                onDone(true)
-            }) { Text(stringResource(R.string.privacy_qualcomm_licence_accept)) }
-        },
-        dismissButton = {
-            Row {
-                TextButton(onClick = {
-                    NativeConsent.licenceUrls[NativeConsent.QUALCOMM]?.let { url ->
-                        runCatching {
-                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                        }
-                    }
-                }) { Text(stringResource(R.string.privacy_qualcomm_licence_view)) }
-                TextButton(onClick = { onDone(false) }) { Text(stringResource(CommonR.string.common_cancel)) }
-            }
-        },
-    )
-}
-
 /** ML Kit's and NLLB-200's libraries: the offline build cannot get their models, so they would do nothing. */
 internal val OFFLINE_USELESS_GATES = setOf("translate", "ct2")
-
-/**
- * The offline build's one row for its feature libraries: how many are here,
- * every missing one's published file under **Get the files**, and **Import**.
- * Re-reads the count after an import.
- */
-@Composable
-private fun OfflineLibrariesRow() {
-    val context = LocalContext.current
-    var revision by remember { mutableStateOf(0) }
-    val all = NativeDelivery.pins().filterNot { it.gate in OFFLINE_USELESS_GATES }
-    val missing = remember(revision) { NativeDelivery.missing(all.mapTo(HashSet()) { it.gate }) }
-    OfflineImportRow(
-        title = stringResource(R.string.privacy_native_import_title),
-        subtitle = stringResource(R.string.privacy_native_import_subtitle, all.size - missing.size, all.size),
-        links = remember(missing) { nativeLibraryLinks(context, missing) },
-        onImported = { revision++ },
-    )
-}
 
 /**
  * What a feature says on the offline build when its library is missing, on

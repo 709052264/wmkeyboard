@@ -144,6 +144,7 @@ object LanguageSuggestions {
         limit: Int = SEED_LIMIT,
     ): List<String> {
         val languages = LinkedHashSet<String>()
+        languages += "zh" // [strip]
         for (tag in signals.systemLocales) {
             val language = LanguageRegistry.byLocale(tag)
             if (language != null && language.layoutIds.isNotEmpty()) languages += language.id

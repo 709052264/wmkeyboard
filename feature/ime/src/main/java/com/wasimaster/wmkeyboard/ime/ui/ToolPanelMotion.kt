@@ -146,78 +146,6 @@ private fun scramble(target: String, progress: Float): String {
     }
 }
 
-/**
- * A short burst of paper from [origin] — the typing test's personal best.
- *
- * Its own small `Canvas` rather than the key grid's `ParticleField`: that one
- * is built around pre-rasterized theme glyphs and the grid's frame loop, for a
- * burst per key press; this is one throw, once, over a panel. Pieces fan up
- * and out, gravity brings them down, and they fade over the last stretch. The
- * clock is read in the draw alone, so the burst never recomposes anything.
- *
- * Plays once per [key]. Draws nothing and holds no touch: lay it over the
- * content with `matchParentSize`. [origin] is read at draw time, in this
- * composable's own coordinates; [Offset.Unspecified] falls back to the top
- * right, where a results header keeps its badge. Callers leave it out
- * entirely when motion is off.
- */
-@Composable
-internal fun ConfettiBurst(
-    key: Any?,
-    accent: Color,
-    modifier: Modifier = Modifier,
-    origin: () -> Offset = { Offset.Unspecified },
-) {
-    val clock = remember(key) { Animatable(0f) }
-    LaunchedEffect(key) { clock.animateTo(1f, tween(BURST_MS, easing = LinearEasing)) }
-    val pieces = remember(key) { List(BURST_PIECES) { BurstPiece(Random) } }
-    val density = LocalDensity.current
-    val pieceSize = with(density) { 7.dp.toPx() }
-    val pxPerDp = density.density
-    val colors = remember(accent) { listOf(accent) + BURST_PALETTE }
-    Canvas(modifier) {
-        val p = clock.value
-        if (p >= 1f) return@Canvas
-        val from = origin().takeIf { it.isSpecified } ?: Offset(size.width * 0.85f, 24f * pxPerDp)
-        val t = p * BURST_MS / 1000f
-        // Fully opaque for most of the flight, out over the last third.
-        val alpha = ((1f - p) * 3f).coerceIn(0f, 1f)
-        for (piece in pieces) {
-            val x = from.x + piece.vx * pxPerDp * t
-            val y = from.y + piece.vy * pxPerDp * t + 0.5f * BURST_GRAVITY * pxPerDp * t * t
-            val w = pieceSize * piece.scale
-            rotate(degrees = piece.spin * t, pivot = Offset(x, y)) {
-                drawRect(
-                    color = colors[piece.colorIndex % colors.size],
-                    topLeft = Offset(x - w / 2, y - w / 4),
-                    size = Size(w, w / 2),
-                    alpha = alpha,
-                )
-            }
-        }
-    }
-}
-
-/** One piece of the burst: its throw, its spin, its look. Velocities in dp/s. */
-private class BurstPiece(random: Random) {
-    // A fan from up-left through up to up-right, never straight down.
-    private val angle = Math.toRadians(-160.0 + random.nextDouble() * 140.0)
-    // Modest, because the badge sits near the top of the panel: a piece
-    // peaks under 40 dp above it rather than vanishing off the edge.
-    private val speed = 120f + random.nextFloat() * 200f
-    val vx = (cos(angle) * speed).toFloat()
-    val vy = (sin(angle) * speed).toFloat()
-    val spin = (random.nextFloat() - 0.5f) * 1440f
-    val scale = 0.7f + random.nextFloat() * 0.7f
-    val colorIndex = random.nextInt(BURST_PALETTE.size + 1)
-}
-
-/** Festive and theme-independent, beside the theme's accent. */
-private val BURST_PALETTE = listOf(
-    Color(0xFFEF5350), Color(0xFFFFA726), Color(0xFFFFEE58),
-    Color(0xFF66BB6A), Color(0xFF42A5F5), Color(0xFFAB47BC),
-)
-
 private const val CROSSFADE_IN_MS = 180
 private const val CROSSFADE_IN_DELAY_MS = 40
 private const val CROSSFADE_OUT_MS = 140
@@ -228,8 +156,3 @@ internal const val SCRAMBLE_MS = 250
 /** What a scrambling character shows: password-ish, all one width in monospace. */
 private const val SCRAMBLE_GLYPHS = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789#\$%&*+=?@"
 
-private const val BURST_MS = 700
-private const val BURST_PIECES = 40
-
-/** dp/s², strong enough that a piece thrown up is back past its start inside the burst. */
-private const val BURST_GRAVITY = 1400f

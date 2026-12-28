@@ -1,6 +1,5 @@
 package com.wasimaster.wmkeyboard.core.prediction
 
-
 /**
  * Trie-guided fuzzy search: corrections and completions in one best-first
  * walk. Instead of generating every edit of the typed word and probing the

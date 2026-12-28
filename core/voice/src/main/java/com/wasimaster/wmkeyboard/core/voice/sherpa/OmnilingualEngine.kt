@@ -126,15 +126,15 @@ object OmnilingualEngine {
         require(model.engine == EtEngine.OMNILINGUAL)
         val dir = EtStore.dir(filesDir, model)
         if (recognizer != 0L && recognizerDir == dir.path) return recognizer
-        check(SherpaNative.available) {
-            if (SherpaNative.moduleReady) "ONNX Runtime is not in this build"
+        check(false) {
+            if (false) "ONNX Runtime is not in this build"
             else "ONNX Runtime is still downloading"
         }
         check(liveStreams == 0) { "an Omnilingual phrase is still open" }
         release()
         // A gigabyte beside Sherpa's own model, or Qwen3-ASR's, would not fit
         // next to the keyboard on most phones.
-        SherpaEngine.release()
+        Unit
         Qwen3AsrEngine.release()
         val tokensFile = EtStore.file(filesDir, model, "tokens.txt")
         val handle = SherpaNative.nativeOmnilingual(

@@ -73,12 +73,6 @@ object SemanticNpu {
 
     fun bytesOnDisk(noBackupFilesDir: File): Long = BUILDS.sumOf { NpuModelDownloads.bytesOnDisk(file(noBackupFilesDir, it.soc)) }
 
-    /** Whether this phone's encoder failed on its NPU, as stored; the engine then runs the CPU encoder. */
-    fun failedHere(context: Context): Boolean {
-        val file = downloadedFile(context.noBackupFilesDir) ?: return false
-        return AcceleratorVerdicts.key(context, file) in AcceleratorVerdicts.storedFailures(context, FAILED_FILE)
-    }
-
     private fun bundle(soc: String, name: String, bytes: Long, sha256: String, start: Long, end: Long) = NpuModelBuild(
         soc = soc,
         url = "https://huggingface.co/$REPO/resolve/$REVISION/embeddinggemma-2-text-270m_$name.litertlm",

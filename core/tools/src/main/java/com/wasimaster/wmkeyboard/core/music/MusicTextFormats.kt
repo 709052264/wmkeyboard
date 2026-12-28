@@ -32,35 +32,3 @@ enum class MusicTextFormat(val id: String, @StringRes val labelRes: Int) {
     }
 }
 
-/** Renders a [SongMatch] in each [MusicTextFormat]. */
-object MusicTextFormats {
-
-    private const val DASH = " – "
-
-    /**
-     * The link a format types: the one the user prefers ([preferred]) when
-     * the match has it, else the first the match has in [MusicLink] order.
-     */
-    fun linkOf(match: SongMatch, preferred: MusicLink?): String? =
-        preferred?.let(match::link) ?: match.openable.firstOrNull()?.let(match::link)
-
-    fun render(match: SongMatch, format: MusicTextFormat, preferred: MusicLink? = null): String {
-        val title = match.title.trim()
-        val artist = match.artist.trim()
-        val titleArtist = listOf(title, artist).filter { it.isNotEmpty() }.joinToString(DASH)
-        return when (format) {
-            MusicTextFormat.TITLE_ARTIST -> titleArtist
-            MusicTextFormat.ARTIST_TITLE -> listOf(artist, title).filter { it.isNotEmpty() }.joinToString(DASH)
-            MusicTextFormat.WITH_ALBUM -> {
-                val extra = listOf(match.album.trim(), match.year.trim()).filter { it.isNotEmpty() }.joinToString(", ")
-                if (extra.isEmpty()) titleArtist else "$titleArtist ($extra)"
-            }
-            MusicTextFormat.LINK -> linkOf(match, preferred) ?: titleArtist
-            MusicTextFormat.TITLE_ARTIST_LINK -> {
-                val link = linkOf(match, preferred)
-                if (link == null) titleArtist else "$titleArtist\n$link"
-            }
-            MusicTextFormat.NOW_PLAYING -> "🎵 Now playing: $titleArtist"
-        }
-    }
-}

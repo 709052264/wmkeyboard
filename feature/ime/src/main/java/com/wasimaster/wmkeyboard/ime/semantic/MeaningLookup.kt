@@ -72,7 +72,7 @@ internal class MeaningLookup(
         }
         // Each space was thresholded on its own, against its own crowd; across
         // them the raw cosine is the fairest order there is.
-        return hits.sortedByDescending { it.score }.take(AiMeaningFormat.MAX_HITS)
+        return hits.sortedByDescending { it.score }.take(8)
     }
 
     private fun found(space: MeaningSpace, vector: FloatArray, live: Set<String>): List<MeaningRank.Hit> {

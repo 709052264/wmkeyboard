@@ -46,8 +46,6 @@ data class Readability(
     /** Enough contrast, but a detailed photo behind small labels. */
     val busy: Boolean get() = !poor && !marginal && variation > BUSY_VARIATION
 
-    val good: Boolean get() = !poor && !marginal && !busy
-
     companion object {
         const val POOR_CONTRAST = 2.0f
         const val GOOD_CONTRAST = 3.0f

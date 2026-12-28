@@ -41,10 +41,8 @@ object VaultWire {
     const val ITEM = "item"
     const val VALUE = "value"
     const val COPY = "copy"
-    const val ADD_LOGIN = "add_login"
     const val SET_PASSWORD = "set_password"
     const val GENERATE = "generate"
-    const val UNLOCK_PROMPT = "unlock_prompt"
     const val UNLOCK = "unlock"
     const val LOCK = "lock"
 
@@ -73,8 +71,6 @@ object VaultWire {
     const val NOTES = "notes"
     const val SITE = "site:"
     const val CUSTOM = "custom:"
-
-    const val ROUTE_EXTRA = "route"
 
     fun openRoute(id: String): String = "item:$id"
 

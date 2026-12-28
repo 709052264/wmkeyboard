@@ -144,9 +144,6 @@ object SendShareAlias {
     const val HISTORY_ROUTE = "send/history"
     const val INSTANCES_ROUTE = "send/instances"
 
-    /** The documentation site, whose `/open/#` page hands a `wmkeyboard://` link to the app from a camera scan. */
-    val DOCS_BASE: String get() = Site.url()
-
     private var lastWanted: Boolean? = null
 
     /** Under whichever name the app goes by; a name change moves the entry itself ([AppName.follow]). */

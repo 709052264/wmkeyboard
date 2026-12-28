@@ -19,9 +19,6 @@ package com.wasimaster.wmkeyboard.core.voice
  */
 object VoiceBias {
 
-    /** How many words the system recognizer is handed. */
-    const val RECOGNIZER_LIMIT = 200
-
     /** How many words go into a server prompt, ahead of the user's own text. */
     const val PROMPT_WORD_LIMIT = 150
 

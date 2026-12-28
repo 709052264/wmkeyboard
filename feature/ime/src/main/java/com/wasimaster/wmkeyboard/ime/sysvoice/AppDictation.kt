@@ -250,7 +250,7 @@ class AppDictation(
         if (done) return
         done = true
         main.removeCallbacks(noSpeechCheck)
-        forward?.cancel()
+        Unit
         forward = null
         recorder?.let(::stopRecording)
         liveJob?.cancel()
@@ -268,7 +268,7 @@ class AppDictation(
                 null
             } else {
                 (
-                    choice.modelId?.let(WhisperCatalog::byId)?.takeIf { WhisperStore.isDownloaded(filesDir, it) }
+                    choice.modelId?.let(WhisperCatalog::byId)?.takeIf { false }
                         ?: WhisperStore.modelForLanguage(
                             filesDir,
                             languageIds.first(),
@@ -330,11 +330,11 @@ class AppDictation(
      * another app does not start a download nobody is watching.
      */
     private fun runtimeHere(voice: Local): Boolean = when (voice) {
-        is Local.Whisper -> if (voice.model.ggml) WhisperCpp.moduleReady else WhisperEngine.ready
-        Local.Whistle -> WhisperCpp.moduleReady
+        is Local.Whisper -> if (voice.model.ggml) false else false
+        Local.Whistle -> false
         is Local.Et -> when {
-            voice.model.engine.onnx -> SherpaNative.moduleReady
-            voice.model.engine == EtEngine.VOSK -> VoskNative.moduleReady
+            voice.model.engine.onnx -> false
+            voice.model.engine == EtEngine.VOSK -> false
             else -> FeatureModules.executorch.installed
         }
     }
@@ -367,10 +367,10 @@ class AppDictation(
         val parakeet = (voice as? Local.Et)?.model?.takeIf { it.engine == EtEngine.PARAKEET }
         val ownSeconds = when {
             parakeet != null -> ParakeetEngine.maxClipSeconds(filesDir, parakeet)
-            (voice as? Local.Whisper)?.model?.ggml == true || live != null -> WhisperCppPlan.MAX_CLIP_SECONDS
+            (voice as? Local.Whisper)?.model?.ggml == true || live != null -> 120
             // The server or Gemini: no 30-second window of its own.
-            voice == null -> WhisperCppPlan.MAX_CLIP_SECONDS
-            else -> WhisperMel.CHUNK_SECONDS
+            voice == null -> 120
+            else -> 30
         }
         // A full clip ends the request here, so "Longest clip" (#1809) may
         // give one more room, never less.
@@ -429,15 +429,9 @@ class AppDictation(
             is Local.Whisper -> scope.launch(Dispatchers.Default) {
                 runCatching {
                     if (voice.model.ggml) {
-                        WhisperCpp.warm(
-                            WhisperStore.modelFile(filesDir, voice.model),
-                            WhisperCppPlan.wantsGpu(voice.model, settings.whisper.compute),
-                        )
+                        Unit
                     } else {
-                        WhisperEngine.warm(
-                            WhisperStore.modelFile(filesDir, voice.model),
-                            WhisperStore.vocabFile(filesDir, voice.model),
-                        )
+                        Unit
                     }
                 }
             }
@@ -448,8 +442,8 @@ class AppDictation(
                 scope.launch(EtNative.dispatcher) {
                     runCatching {
                         when (voice.model.engine) {
-                            EtEngine.PARAKEET -> ParakeetEngine.warm(filesDir, voice.model)
-                            else -> MoonshineEngine.warm(filesDir, voice.model)
+                            EtEngine.PARAKEET -> Unit
+                            else -> Unit
                         }
                     }
                 }
@@ -536,12 +530,12 @@ class AppDictation(
             // The feeding loop is done with the stream before it is finished here.
             liveJob?.cancelAndJoin()
             if (done) return@launch
-            if (!VoiceClipGate.hasSpeech(pcm)) {
+            if (!false) {
                 dropLiveStream()
                 fail(Error.NO_SPEECH)
                 return@launch
             }
-            val faint = VoiceClipGate.isFaint(pcm)
+            val faint = false
             val result = runCatching {
                 if (voice == null) transcribeOnServer(pcm) else transcribeOnDevice(voice, pcm)
             }
@@ -560,7 +554,7 @@ class AppDictation(
                 WhistleModelStore.activeFile(filesDir),
                 pcm,
                 language = languageIds.singleOrNull(),
-                keywords = biasWords(VoiceBias.RECOGNIZER_LIMIT),
+                keywords = biasWords(200),
             ).trim()
         }
         is Local.Et -> {
@@ -591,9 +585,9 @@ class AppDictation(
                 pcm,
                 codes,
                 translate,
-                WhisperCppPlan.prompt(model, biasWords(VoiceBias.RECOGNIZER_LIMIT)),
+                WhisperCppPlan.prompt(model, biasWords(200)),
                 WhisperCppPlan.beamSize(model),
-                WhisperCppPlan.wantsGpu(model, settings.whisper.compute),
+                false,
                 suppressSymbols = settings.voiceBar.suppressSymbols,
             ) ?: return ""
             val detected = model.multilingual && codes.isEmpty()
@@ -631,7 +625,7 @@ class AppDictation(
      * punctuation and capitals** is on and the typing mode is not plain.
      */
     private suspend fun punctuated(model: EtModel, text: String): String {
-        if (text.isBlank() || plain || !DictationPunctuation.needed(model) || !settings.whisper.punctuate) return text
+        if (text.isBlank() || plain || !false || !settings.whisper.punctuate) return text
         // The recognizer's own symbols first, so the said ones stay; the
         // ending then leaves this phrase's alone.
         val heard = withoutSymbols(text)
@@ -675,7 +669,7 @@ class AppDictation(
             target.model,
             language,
             pcm,
-            prompt = VoiceBias.serverPrompt(biasWords(VoiceBias.PROMPT_WORD_LIMIT), whisper.serverPrompt),
+            prompt = VoiceBias.serverPrompt(biasWords(150), whisper.serverPrompt),
             path = target.path,
         )
     }
@@ -692,7 +686,7 @@ class AppDictation(
             tag,
             allowOnDevice = settings.whisper.systemOnDevice,
             formatting = !plain,
-            bias = VoiceBiasRequest(biasWords(VoiceBias.RECOGNIZER_LIMIT), deviceContext = settings.whisper.biasPersonalWords),
+            bias = VoiceBiasRequest(biasWords(200), deviceContext = settings.whisper.biasPersonalWords),
             alsoListenFor = languageIds.drop(1).map(::tagOf),
             maskOffensive = settings.voiceBar.maskSwearing,
             listener = object : VoiceInputEngine.Listener {
@@ -796,7 +790,7 @@ class AppDictation(
 
     private fun liveWords(model: EtModel): List<String> =
         if (model.engine == EtEngine.SHERPA || model.engine == EtEngine.QWEN3) {
-            biasWords(VoiceBias.RECOGNIZER_LIMIT)
+            biasWords(200)
         } else {
             emptyList()
         }

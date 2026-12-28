@@ -25,9 +25,6 @@ enum class JsonTokenKind {
 
 /** One token, from [start] to [end]. A string that reaches the end of its line without a closing quote is [unterminated]. */
 class JsonToken(val kind: JsonTokenKind, val start: Int, val end: Int, val unterminated: Boolean = false) {
-    val isScalar: Boolean
-        get() = kind == JsonTokenKind.STRING || kind == JsonTokenKind.NUMBER || kind == JsonTokenKind.TRUE ||
-            kind == JsonTokenKind.FALSE || kind == JsonTokenKind.NULL || kind == JsonTokenKind.WORD
 
     override fun toString(): String = "$kind[$start,$end)"
 }

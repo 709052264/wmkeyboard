@@ -60,54 +60,9 @@ data class LookupSettings(
     /** The user's own Forvo API key (#1146). Blank: Forvo is not asked. Never backed up. */
     val forvoKey: String = "",
 ) {
-    /** The sites the Open in menu offers, built-in ones first, in the catalogue's order. */
-    fun webLookups(): List<LookupWebSite> =
-        LookupWebSites.ALL.filter { it.id in webSites } +
-            listOfNotNull(customSite.trim().takeIf { LookupWebSites.usable(it) }?.let { LookupWebSites.custom(it) })
 
     companion object {
         const val DEFAULT_ANKI_DECK = "WM Keyboard"
-    }
-}
-
-/** A website the Dictionary's Open in menu can look a word up on: [url] has `%s` where the word goes. */
-data class LookupWebSite(
-    val id: String,
-    val name: String,
-    val url: String,
-    /** What a space between words becomes in the address: Almaany's paths join them with `-`. */
-    val spaceAs: String = "%20",
-) {
-    /** The address for [word], encoded for a URL. */
-    fun urlFor(word: String): String =
-        url.replace("%s", java.net.URLEncoder.encode(word.trim().replace(Regex("\\s+"), " "), "UTF-8").replace("+", spaceAs))
-}
-
-/**
- * Dictionary sites with no API to ask, opened in the browser (or their app,
- * where the app claims the site's links) on the word (#1150, #1161). Brand
- * names, so not translated.
- */
-object LookupWebSites {
-    val ALL = listOf(
-        LookupWebSite("takoboto", "Takoboto", "https://takoboto.jp/?q=%s"),
-        LookupWebSite("shinjikai", "Shinjikai", "https://shinjikai.app/search?term=%s"),
-        LookupWebSite("jisho", "Jisho", "https://jisho.org/search/%s"),
-        LookupWebSite("wiktionary", "Wiktionary", "https://en.wiktionary.org/wiki/Special:Search?search=%s"),
-        // Almaany (#1209): the largest Arabic dictionary site, with no API.
-        // Its Android app opens these links where it claims them.
-        LookupWebSite("almaany_ar", "Almaany (Arabic)", "https://www.almaany.com/ar/dict/ar-ar/%s/", spaceAs = "-"),
-        LookupWebSite("almaany_en", "Almaany (Arabic–English)", "https://www.almaany.com/en/dict/ar-en/%s/", spaceAs = "-"),
-    )
-
-    /** An address the menu can use: http(s), with the `%s` the word goes in. */
-    fun usable(url: String): Boolean =
-        (url.startsWith("https://") || url.startsWith("http://")) && "%s" in url
-
-    /** The user's own site, named by its host. */
-    fun custom(url: String): LookupWebSite {
-        val host = url.substringAfter("://").substringBefore('/').removePrefix("www.")
-        return LookupWebSite("custom", host.ifEmpty { url }, url)
     }
 }
 

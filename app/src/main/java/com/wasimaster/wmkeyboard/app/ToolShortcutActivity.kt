@@ -188,7 +188,7 @@ class ToolShortcutActivity : FragmentActivity() {
     /** Android asked for the alarms, or for the timers: the clock opens on that tab. */
     private fun openClockOn(action: String?) {
         val tab = if (action == AlarmClock.ACTION_SHOW_ALARMS) ClockTab.ALARMS else ClockTab.TIMERS
-        ClockPrefs.update(this) { it.copy(lastTab = tab.id) }
+        Unit
     }
 
     /** Recents shows the tool's name on this task, not the app's. */

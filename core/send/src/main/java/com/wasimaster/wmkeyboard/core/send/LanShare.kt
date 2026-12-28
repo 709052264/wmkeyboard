@@ -399,15 +399,6 @@ class LanShare(
         private val HOTSPOT_PREFIXES = listOf("ap", "swlan", "softap")
         private val TETHER_PREFIXES = listOf("eth", "rndis", "usb", "ncm", "bt-pan")
 
-        /**
-         * The Wi-Fi code a phone camera joins: `WIFI:T:WPA;S:…;P:…;;`, with the
-         * format's five special characters escaped.
-         */
-        fun wifiCode(ssid: String, passphrase: String): String {
-            fun esc(s: String) = s.replace(Regex("""([\\;,:"])"""), """\\$1""")
-            return if (passphrase.isEmpty()) "WIFI:T:nopass;S:${esc(ssid)};;" else "WIFI:T:WPA;S:${esc(ssid)};P:${esc(passphrase)};;"
-        }
-
         /** A name from a browser made safe to save: no folders, no control characters, no leading dot. */
         internal fun safeName(raw: String): String {
             val base = raw.substringAfterLast('/').substringAfterLast('\\')

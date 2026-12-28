@@ -109,10 +109,6 @@ data class GalleryUi(
     fun upscaledFile(id: Long, edit: PhotoEdit): java.io.File? =
         edit.upscale?.let { upscaled[upscaleKey(id, it)] }?.takeIf { it.isFile }
 
-    /** The list the viewer pages through. */
-    val viewerItems: List<GalleryItem>
-        get() = if (viewer?.fromSelection == true) selection else items
-
     /** The open album's files can be searched by name: it is on the Immich server, or the phone's photos can be read. */
     val canSearchNames: Boolean
         get() = access != GalleryStore.Access.NONE || ImmichLibrary.isRemote(album)
@@ -138,15 +134,6 @@ data class GalleryUi(
      */
     val showsFilters: Boolean
         get() = headerQuery == null || (!albumsOpen && search?.by == GallerySearchBy.NAME)
-
-    /** The open album had no such name, and there is more to look through: the grid offers to. */
-    val canSearchEverywhere: Boolean
-        get() {
-            val found = search ?: return false
-            val whole = if (ImmichLibrary.isRemote(album)) AlbumKind.IMMICH else AlbumKind.RECENTS
-            return found.by == GallerySearchBy.NAME && found.showing && !found.pending && !found.failed &&
-                items.isEmpty() && album.kind != whole && albums.any { it.kind == whole }
-        }
 
     /** The header has the album list's sort button. */
     val canSortAlbums: Boolean get() = albumsOpen && AlbumOrder.sortable(albums)

@@ -386,58 +386,6 @@ internal fun macroDescription(macro: SelectionMacro): Int = when (macro) {
 }
 
 /**
- * Selection actions › AI buttons: which AI actions get a chip of their own
- * on the bar, beside the AI chip. Picked from the AI tool's own list, in its
- * order; an action that asks for its prompt each run cannot be a one-tap
- * button and is not offered.
- */
-@Composable
-internal fun SelectionMacroAiScreen(
-    repository: SettingsRepository,
-    settings: LiveSettings,
-    onNavigate: (String) -> Unit,
-) {
-    val scope = rememberCoroutineScope()
-    // Decides which rows the group holds; each row reads whether it is picked.
-    val actions = settings.watch { s ->
-        orderedAiActions(s.ai.customActions, s.ai.actionOrder).filter { !it.askEachRun }
-    }
-    SettingsGroup(
-        stringResource(R.string.selection_macros_ai_title),
-        info = stringResource(R.string.selection_macros_ai_info),
-    ) {
-        for (action in actions) {
-            item {
-                val on = settings.watch { action.id in it.selectionMacros.aiDirectActions }
-                WmRow(
-                    title = aiActionName(action),
-                    leading = {
-                        Checkbox(
-                            checked = on,
-                            onCheckedChange = { checked ->
-                                val picked = settings.value.selectionMacros.aiDirectActions.toSet()
-                                val next = actions.map { it.id }.filter { it in picked && it != action.id || (checked && it == action.id) }
-                                scope.launch { repository.setSelectionMacroAiActions(next) }
-                            },
-                        )
-                    },
-                    onClick = {
-                        val picked = settings.value.selectionMacros.aiDirectActions.toSet()
-                        val next = actions.map { it.id }.filter { it in picked && it != action.id || (!on && it == action.id) }
-                        scope.launch { repository.setSelectionMacroAiActions(next) }
-                    },
-                )
-            }
-        }
-    }
-    SettingsGroup {
-        item {
-            NavRow(R.string.selection_macros_ai_manage_title, route = "ai_actions") { onNavigate("ai_actions") }
-        }
-    }
-}
-
-/**
  * Selection actions › Icon only (#679): which of the actions that are on draw
  * as their icon alone. Only the ones with an icon are listed; a case option is
  * written in the case it applies and has nothing else to show.

@@ -149,7 +149,6 @@ data class FilePane(
 /** What a list is showing. */
 sealed interface FileView {
     data object Places : FileView
-    data object Recent : FileView
 
     /** Every file of one kind on the phone, from the media index. */
     data class Category(val category: FileCategory) : FileView
@@ -288,7 +287,6 @@ data class PreviewUi(
     /** The file is still being read for an import. */
     val importChecking: Boolean = false,
 ) {
-    val byImport: Boolean get() = choice == PreviewChoice.IMPORT && importable != null
     val byPlugin: Boolean get() = choice != PreviewChoice.BUILT_IN && choice != PreviewChoice.IMPORT
 }
 
@@ -352,10 +350,6 @@ fun fileCrumbs(path: String, volumes: List<FileVolume>): List<FileCrumb> {
 fun folderCrumbs(view: FileView.Folder, volumes: List<FileVolume>): List<FileCrumb> =
     view.trail.ifEmpty { fileCrumbs(view.path, volumes) }
 
-/** Where [path] is, as a person reads it: `Phone / DCIM / Camera`, with the volume's own name. */
-fun readablePath(path: String, volumes: List<FileVolume>, trail: List<FileCrumb> = emptyList()): String =
-    (trail.ifEmpty { fileCrumbs(path, volumes) }).joinToString(" / ") { it.label }
-
 /**
  * [path] when it is a place in the phone's storage, a card's or a drive's. Null
  * for a document, or a file on a server or in a cloud: those are named by an
@@ -381,9 +375,7 @@ sealed interface FileAction {
     /** The picked files dragged onto a folder, or onto the other list: moved into [folder], called [label]. */
     data class DropInto(val folder: String, val label: String) : FileAction
     data object SelectAll : FileAction
-    data object InvertSelection : FileAction
     data class OpenFolder(val path: String) : FileAction
-    data object OpenPlaces : FileAction
     data object OpenRecent : FileAction
     data class OpenCategory(val category: FileCategory) : FileAction
     data class OpenShortcut(val shortcut: FileShortcut) : FileAction
@@ -403,7 +395,6 @@ sealed interface FileAction {
     /** Android's folder picker, for a folder to add to Places. */
     data object AddTree : FileAction
     data class AskRemoveTree(val tree: FileTree) : FileAction
-    data class AnswerRemoveTree(val yes: Boolean) : FileAction
 
     /** One list or two side by side; the choice is kept for next time. */
     data object TogglePanes : FileAction
@@ -411,40 +402,21 @@ sealed interface FileAction {
     /** The two lists trade places. */
     data object SwapPanes : FileAction
 
-    /** Makes list [index] the one the bars and the search act on. */
-    data class FocusPane(val index: Int) : FileAction
     data object ToggleExpanded : FileAction
     data object ToggleLayout : FileAction
-    data class SetSort(val sort: FileSort) : FileAction
-    data object ToggleHidden : FileAction
     data object AskPermission : FileAction
     data object UseSystemPicker : FileAction
-
-    /** Android's picker from now on: the setting goes off, and this pick goes there too. */
-    data object AlwaysSystemPicker : FileAction
 
     data object Add : FileAction
     data object ClearSelection : FileAction
     data object Copy : FileAction
     data object Move : FileAction
     data object Paste : FileAction
-    data object ClearClip : FileAction
     data object AskDelete : FileAction
     data class AnswerDelete(val yes: Boolean) : FileAction
-    data object CancelOp : FileAction
-    data object Rename : FileAction
     data object Duplicate : FileAction
     data object Zip : FileAction
-    data object Unzip : FileAction
 
-    /** The Convert card for the picked files (#1663). */
-    data object Convert : FileAction
-
-    /** A row of the Convert card: converts at once, or shows the converter's options first. */
-    data class PickConverter(val index: Int) : FileAction
-    data class SetConvertOption(val key: String, val value: String) : FileAction
-    data object RunConvert : FileAction
-    data object CloseConvert : FileAction
     data object Share : FileAction
     data object CopyPath : FileAction
 
@@ -452,28 +424,12 @@ sealed interface FileAction {
     data object Send : FileAction
     data class Type(val what: TypeWhat) : FileAction
     data object CopyText : FileAction
-    data class AnswerClash(val policy: com.wasimaster.wmkeyboard.core.files.Clash) : FileAction
-    data object ToggleClashForAll : FileAction
-    data object CancelClash : FileAction
     data object Undo : FileAction
 
     /** The one picked file to another app, asking which. */
     data object OpenWith : FileAction
-    data object NewFolder : FileAction
 
     data class Preview(val entry: FileEntry) : FileAction
-
-    /** The one picked file, previewed: the selection menu's Preview. */
-    data object PreviewPicked : FileAction
-
-    /** A plugin preview's text into the field, from its output card's Type button. */
-    data class InsertPluginText(val text: String) : FileAction
-
-    /** A plugin preview's text to the clipboard. */
-    data class CopyPluginText(val text: String) : FileAction
-
-    /** The offered plugin's page in the add-on store, to install it there. */
-    data object GetPlugin : FileAction
 
     /** "Not now" to offered plugins for files of the previewed one's type. */
     data object DismissOffer : FileAction
@@ -481,28 +437,13 @@ sealed interface FileAction {
     /** The previewed file into the app's import dialog. */
     data object Import : FileAction
 
-    /** "View with": draw the previewed file with [key] instead, and keep that choice for its type. */
-    data class PreviewWith(val key: String) : FileAction
-    data class PreviewStep(val delta: Int) : FileAction
-    data class PdfStep(val delta: Int) : FileAction
     data object ToggleTypeMenu : FileAction
-    data object ClosePreview : FileAction
 
     /** The Properties card, for the previewed file, the one picked, or the open folder. */
     data object Info : FileAction
-    data object CloseInfo : FileAction
-    data object InfoDetails : FileAction
-    data object ComputeHash : FileAction
 
     data object SearchFocus : FileAction
     data object ClearSearch : FileAction
-    data class UseSearch(val text: String) : FileAction
-    data class ForgetSearch(val text: String) : FileAction
-    data class OpenFilter(val chip: FilterChip?) : FileAction
-    data class SetCategoryFilter(val category: FileCategory?) : FileAction
-    data class SetSizeFilter(val size: SizeFilter) : FileAction
-    data class SetDateFilter(val date: DateFilter) : FileAction
-    data object ToggleInContents : FileAction
     data object TextDone : FileAction
     data object NoticeDismiss : FileAction
     data object Close : FileAction

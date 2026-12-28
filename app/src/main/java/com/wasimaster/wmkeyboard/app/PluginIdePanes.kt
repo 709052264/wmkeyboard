@@ -31,7 +31,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.wasimaster.wmkeyboard.R
-import com.wasimaster.wmkeyboard.core.plugins.PyOutlineItem
 import com.wasimaster.wmkeyboard.core.ui.stringResource
 
 /**
@@ -97,50 +96,6 @@ internal fun ProblemsPane(
                     stringResource(R.string.plugin_ide_console_line_label, line),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(start = 8.dp),
-                )
-            }
-        }
-    }
-}
-
-/** The functions and top-level names, each indented under the function it is written in. A tap selects the name. */
-@Composable
-internal fun OutlinePane(outline: List<PyOutlineItem>, lineStarts: List<Int>, onJump: (TextRange) -> Unit) {
-    if (outline.isEmpty()) {
-        EmptyPane(R.string.plugin_ide_outline_empty)
-        return
-    }
-    val colors = rememberCodeColors()
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 4.dp)) {
-        items(outline) { item ->
-            val line = lineOf(lineStarts, item.nameSpan.start.coerceIn(0, lineStarts.last())) + 1
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .clickable { onJump(TextRange(item.nameSpan.start, item.nameSpan.end)) }
-                    .padding(start = (12 + item.depth * 16).dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    if (item.kind == "function") "f" else "x",
-                    fontFamily = CodeFontFamily,
-                    fontSize = 13.sp,
-                    color = if (item.kind == "function") colors.function else colors.key,
-                    modifier = Modifier.width(18.dp).clearAndSetSemantics {},
-                )
-                Text(
-                    item.name,
-                    fontFamily = CodeFontFamily,
-                    fontSize = 13.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    stringResource(R.string.plugin_ide_console_line_label, line),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(start = 8.dp),
                 )
             }

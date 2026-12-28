@@ -28,7 +28,6 @@ import com.wasimaster.wmkeyboard.core.ui.stringResource
 import com.wasimaster.wmkeyboard.core.util.safeQuantityString
 import com.wasimaster.wmkeyboard.common.R as CommonR
 import com.wasimaster.wmkeyboard.core.plugins.PyRenameProblem
-import com.wasimaster.wmkeyboard.core.plugins.PythonTooling
 
 /** Asks for a line number and hands it over once it names a line of the document. */
 @Composable
@@ -58,68 +57,6 @@ internal fun GoToLineDialog(lines: Int, onDismiss: () -> Unit, onGo: (Int) -> Un
             TextButton(onClick = { line?.let(onGo) }, enabled = line != null) {
                 Text(stringResource(R.string.code_go_to_line_action))
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(CommonR.string.common_cancel)) }
-        },
-    )
-}
-
-/** A rename prepared before its dialog opens: the name, every place it is written, and the text they were found in. */
-@Immutable
-internal data class RenamePlan(val oldName: String, val spans: List<TextRange>, val snapshot: String, val caret: Int)
-
-/** The rename of the name at [caret], or null where the tooling does not offer one. Run off the main thread. */
-internal fun renamePlanAt(source: String, caret: Int): RenamePlan? {
-    val spans = PythonTooling.rename(source, caret, "")?.spans ?: return null
-    val first = spans.firstOrNull() ?: return null
-    return RenamePlan(source.substring(first.start, first.end), spans.map { TextRange(it.start, it.end) }, source, caret)
-}
-
-/**
- * Asks for the new name, with the name selected so typing replaces it. Under
- * the field it says how many places change, or why the new name cannot be used.
- */
-@Composable
-internal fun RenameDialog(plan: RenamePlan, onDismiss: () -> Unit, onRename: (String) -> Unit) {
-    val context = LocalContext.current
-    var field by rememberSaveable(stateSaver = TextFieldValue.Saver) {
-        mutableStateOf(TextFieldValue(plan.oldName, TextRange(0, plan.oldName.length)))
-    }
-    val name = field.text
-    val problem = remember(name) {
-        if (name == plan.oldName) null else PythonTooling.rename(plan.snapshot, plan.caret, name)?.problem
-    }
-    val ready = name != plan.oldName && problem == null
-    val focus = remember { FocusRequester() }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.plugin_ide_rename_title, plan.oldName)) },
-        text = {
-            OutlinedTextField(
-                value = field,
-                onValueChange = { field = it },
-                singleLine = true,
-                label = { Text(stringResource(R.string.plugin_ide_rename_label)) },
-                isError = problem != null,
-                supportingText = {
-                    Text(
-                        problem?.let { stringResource(it.messageRes) }
-                            ?: context.resources.safeQuantityString(R.plurals.plugin_ide_rename_count, plan.spans.size, plan.spans.size),
-                    )
-                },
-                textStyle = TextStyle(fontFamily = CodeFontFamily),
-                keyboardOptions = KeyboardOptions(
-                    capitalization = KeyboardCapitalization.None,
-                    autoCorrectEnabled = false,
-                    imeAction = ImeAction.Done,
-                ),
-                keyboardActions = KeyboardActions(onDone = { if (ready) onRename(name) }),
-                modifier = Modifier.focusOncePlaced(focus),
-            )
-        },
-        confirmButton = {
-            TextButton(onClick = { onRename(name) }, enabled = ready) { Text(stringResource(R.string.plugin_ide_rename_action)) }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text(stringResource(CommonR.string.common_cancel)) }

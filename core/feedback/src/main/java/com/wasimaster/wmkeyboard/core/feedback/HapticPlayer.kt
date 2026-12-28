@@ -165,12 +165,12 @@ object HapticPlayer {
      */
     private fun vibrate(vibrator: Vibrator, effect: VibrationEffect, asHardwareFeedback: Boolean) {
         if (asHardwareFeedback && canBypassSystemTouch()) {
-            vibrator.vibrate(
+            runCatching { vibrator.vibrate(
                 effect,
                 VibrationAttributes.createForUsage(VibrationAttributes.USAGE_HARDWARE_FEEDBACK),
-            )
+            ) } /* [strip] */
         } else {
-            vibrator.vibrate(effect)
+            runCatching { vibrator.vibrate(effect) } /* [strip] */
         }
     }
 
@@ -249,7 +249,7 @@ object HapticPlayer {
             }
             vibrate(vibrator, VibrationEffect.createOneShot(durationMs.toLong(), oneShotAmplitude), hardware)
         } else {
-            vibrator.vibrate(durationMs.toLong())
+            runCatching { vibrator.vibrate(durationMs.toLong()) } /* [strip] */
         }
     }
 }

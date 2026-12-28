@@ -195,7 +195,8 @@ internal class BiometricAppLock(
     }
 
     private fun statusFor(authenticators: Int): AppLockStatus =
-        when (biometricManager.canAuthenticate(authenticators)) {
+        when (runCatching { biometricManager.canAuthenticate(authenticators) } // [strip]
+            .getOrDefault(BiometricManager.BIOMETRIC_ERROR_NO_HARDWARE)) {
             BiometricManager.BIOMETRIC_SUCCESS -> AppLockStatus.READY
             BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED -> AppLockStatus.NOT_ENROLLED
             BiometricManager.BIOMETRIC_ERROR_NO_HARDWARE,
@@ -268,7 +269,7 @@ internal class BiometricAppLock(
 
     private fun showSheet(sheet: SystemSheet) {
         AppLockSession.sheet = sheet
-        prompt.authenticate(promptInfo(sheet))
+        runCatching { prompt.authenticate(promptInfo(sheet)) } // [strip]
     }
 
     override fun isLocked(target: LockTarget): Boolean {

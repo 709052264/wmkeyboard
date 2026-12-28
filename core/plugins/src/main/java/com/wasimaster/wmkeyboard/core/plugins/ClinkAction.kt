@@ -72,7 +72,7 @@ object ClinkAction {
             author = "Clink",
             description = summary,
             // The ported action is a plain transform; it needs nothing API 5 adds.
-            apiVersion = PluginManifestCodec.PYTHON_ONLY_API,
+            apiVersion = 4,
             entry = PluginManifestCodec.DEFAULT_ENTRY,
             permissions = listOf(PluginPermission.SelectedText.wire),
             language = PluginManifestCodec.LANGUAGE_PYTHON,
@@ -114,7 +114,7 @@ object ClinkAction {
         val text = bytes.decodeToString().removePrefix("\uFEFF")
         val (manifest, source) = toPlugin(text, bytes) ?: return ByteArrayInputStream(bytes)
         val out = ByteArrayOutputStream()
-        PluginFile.write(out, manifest, source)
+        Unit
         return ByteArrayInputStream(out.toByteArray())
     }
 

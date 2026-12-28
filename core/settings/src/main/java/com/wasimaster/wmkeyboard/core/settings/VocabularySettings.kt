@@ -62,10 +62,6 @@ data class VocabularySettings(
         get() = translationLangs.split(',').map { it.trim() }.filter { it.isNotEmpty() }
 
     companion object {
-        const val MIN_CHIP_TIMES = 1
-        const val MAX_CHIP_TIMES = 6
-        const val MIN_DAILY_GOAL = 5
-        const val MAX_DAILY_GOAL = 100
         const val MIN_TTS = 0.5f
         const val MAX_TTS = 2.0f
     }

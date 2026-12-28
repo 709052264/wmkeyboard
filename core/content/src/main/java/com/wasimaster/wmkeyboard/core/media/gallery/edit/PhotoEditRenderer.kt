@@ -110,7 +110,7 @@ object PhotoEditRenderer {
             canvas.drawBitmap(overlay, 0f, 0f, null)
             overlay.recycle()
         }
-        for (s in edit.stickers) if (s.id != skip) drawSticker(canvas, s, w, h, short, stickers)
+        for (s in edit.stickers) if (s.id != skip) Unit
         for (t in edit.texts) if (t.id != skip) drawText(canvas, t, w, h, short)
         return out
     }
@@ -310,22 +310,6 @@ object PhotoEditRenderer {
         return StaticLayout.Builder.obtain(text, 0, text.length, paint, width).setAlignment(alignment).build()
     }
 
-    /**
-     * The box a text layer fills, in pixels of a [w] by [h] picture, around its
-     * centre and before its rotation: where a finger lands to pick it up.
-     */
-    fun textBox(layer: TextLayer, w: Int, h: Int): RectF {
-        val short = min(w, h).toFloat()
-        val paint = textPaint(layer, short)
-        val layout = layoutOf(layer.text.ifEmpty { " " }, paint, (w * TEXT_MAX_WIDTH).toInt(), layer.align)
-        val pad = boxPad(layer, paint)
-        val bw = layout.width + pad * 2
-        val bh = layout.height + pad * 2
-        val cx = layer.center.x * w
-        val cy = layer.center.y * h
-        return RectF(cx - bw / 2f, cy - bh / 2f, cx + bw / 2f, cy + bh / 2f)
-    }
-
     private fun boxPad(layer: TextLayer, paint: TextPaint): Float =
         if (layer.style == TextStyle.BOX || layer.style == TextStyle.GLASS) paint.textSize * 0.35f else paint.textSize * 0.1f
 
@@ -373,46 +357,6 @@ object PhotoEditRenderer {
     private const val GLASS_ALPHA = 140
 
     // ---- Stickers -------------------------------------------------------
-
-    /** A sticker layer's box in pixels, before rotation, for a sticker [aspect] wide over high (emoji are square). */
-    fun stickerBox(layer: StickerLayer, w: Int, h: Int, aspect: Float = 1f): RectF {
-        val short = min(w, h).toFloat()
-        val sw = layer.size * short
-        val sh = sw / aspect.coerceAtLeast(0.05f)
-        val cx = layer.center.x * w
-        val cy = layer.center.y * h
-        return RectF(cx - sw / 2f, cy - sh / 2f, cx + sw / 2f, cy + sh / 2f)
-    }
-
-    fun drawSticker(canvas: Canvas, layer: StickerLayer, w: Int, h: Int, short: Float, source: StickerSource) {
-        val sw = layer.size * short
-        canvas.save()
-        canvas.translate(layer.center.x * w, layer.center.y * h)
-        canvas.rotate(layer.rotation)
-        val emoji = layer.emoji
-        if (emoji != null) {
-            val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                textSize = sw * EMOJI_FILL
-                textAlign = Paint.Align.CENTER
-            }
-            val fm = paint.fontMetrics
-            canvas.drawText(emoji, 0f, -(fm.ascent + fm.descent) / 2f, paint)
-        } else {
-            source.bitmap(layer)?.let { bmp ->
-                val sh = sw * bmp.height / bmp.width.coerceAtLeast(1)
-                canvas.drawBitmap(
-                    bmp,
-                    null,
-                    RectF(-sw / 2f, -sh / 2f, sw / 2f, sh / 2f),
-                    Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG),
-                )
-            }
-        }
-        canvas.restore()
-    }
-
-    /** An emoji glyph is drawn a little smaller than its box, which holds the font's side bearings too. */
-    const val EMOJI_FILL = 0.86f
 
     // ---- Passes ---------------------------------------------------------
 

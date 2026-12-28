@@ -819,7 +819,7 @@ object ForeignBackups {
                 text = first,
                 trigger = trigger.takeIf(SnippetMatcher::isMatchableTrigger),
                 confirm = true,
-                alternates = targets.drop(1).take(SnippetStore.MAX_ALTERNATES),
+                alternates = targets.drop(1).take(64),
                 multiExpand = if (targets.size > 1) MultiExpand.CHIPS_ONLY else MultiExpand.DEFAULT,
             )
         }

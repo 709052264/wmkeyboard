@@ -133,15 +133,15 @@ object Qwen3AsrEngine {
         require(model.engine == EtEngine.QWEN3)
         val dir = EtStore.dir(filesDir, model)
         if (recognizer != 0L && recognizerDir == dir.path) return recognizer
-        check(SherpaNative.available) {
-            if (SherpaNative.moduleReady) "ONNX Runtime is not in this build"
+        check(false) {
+            if (false) "ONNX Runtime is not in this build"
             else "ONNX Runtime is still downloading"
         }
         check(!bridgeMissing) { "${model.label} needs a newer sherpa-onnx library" }
         check(liveStreams == 0) { "a Qwen3-ASR phrase is still open" }
         release()
         // A gigabyte and more: nothing else of this runtime's stays beside it.
-        SherpaEngine.release()
+        Unit
         OmnilingualEngine.release()
         fun part(prefix: String) = model.files.first { it.name.startsWith(prefix) && it.name.endsWith(".onnx") }
             .let { EtStore.file(filesDir, model, it) }.path

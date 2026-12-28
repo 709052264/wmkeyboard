@@ -185,14 +185,6 @@ class TodoStore(private val storageFile: File?) {
             )
         }
 
-    /** Sets how [id] repeats; one with no date yet is first due one repeat from now. */
-    @Synchronized
-    fun setRepeat(id: Long, repeat: TodoRepeat?, now: Long = System.currentTimeMillis()): TodoTask? =
-        change(id, now) { task ->
-            val due = task.due ?: repeat?.let { TodoDue.step(now, it, ZoneId.systemDefault()) }
-            task.copy(repeat = repeat, due = due)
-        }
-
     /** Holds [id]'s reminders off until [until]. */
     @Synchronized
     fun snooze(id: Long, until: Long, now: Long = System.currentTimeMillis()): TodoTask? =
@@ -206,43 +198,6 @@ class TodoStore(private val storageFile: File?) {
     fun delete(id: Long): List<TodoTask> {
         val task = item(id) ?: return emptyList()
         val gone = listOf(task) + tasks.filter { it.parentId == task.id }
-        remove(gone)
-        return gone
-    }
-
-    /** Deletes every finished task (with its steps) and every finished step. Returns what went. */
-    @Synchronized
-    fun clearDone(): List<TodoTask> {
-        val doneTops = tasks.filter { it.parentId == null && it.done }.map { it.id }.toSet()
-        val gone = tasks.filter { it.done || it.parentId in doneTops }
-        remove(gone)
-        return gone
-    }
-
-    /**
-     * Deletes every task that repeats an older one word for word, with the
-     * same tick and due date, and the steps under each copy; a step that
-     * repeats an older step under the same task goes too. For the copies a
-     * task-app sync made before #1164: a copy the task app holds is
-     * remembered in [pendingDeletes], so the next sync deletes it there.
-     * Returns what went, for [restore].
-     */
-    @Synchronized
-    fun removeCopies(): List<TodoTask> {
-        val oldestFirst = tasks.sortedWith(compareBy<TodoTask> { it.createdAt }.thenBy { it.id })
-        val seen = HashSet<List<Any?>>()
-        val copies = HashSet<Long>()
-        for (task in oldestFirst.filter { it.parentId == null }) {
-            if (!seen.add(listOf(null, task.text, task.done, task.due))) copies += task.id
-        }
-        val gone = ArrayList<TodoTask>()
-        for (task in oldestFirst) {
-            val copy = when (val parent = task.parentId) {
-                null -> task.id in copies
-                else -> parent in copies || !seen.add(listOf(parent, task.text, task.done, task.due))
-            }
-            if (copy) gone += task
-        }
         remove(gone)
         return gone
     }

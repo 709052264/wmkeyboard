@@ -79,9 +79,6 @@ object NativeConsent {
 
     private val given = MutableStateFlow<Set<String>>(emptySet())
 
-    /** Every agreement given so far, for the settings screens to draw. */
-    val agreements: StateFlow<Set<String>> = given.asStateFlow()
-
     fun attach(context: Context, needOptIn: Boolean) {
         downloadsNeedOptIn = needOptIn
         val store = context.createDeviceProtectedStorageContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE)

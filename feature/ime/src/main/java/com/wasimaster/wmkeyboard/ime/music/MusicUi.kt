@@ -18,25 +18,10 @@ sealed interface MusicPhase {
     /** What the phone itself is playing, read before the microphone was needed. */
     data class NowPlaying(val match: SongMatch, val art: Bitmap?) : MusicPhase
 
-    data class Listening(val level: Float, val secondsLeft: Int) : MusicPhase
-
-    /** The clip is being asked about; [via] names who is being asked. */
-    data class Recognizing(val via: String) : MusicPhase
-
     data class Result(val match: SongMatch, val art: Bitmap?) : MusicPhase
-
-    /** Everyone asked heard the clip and knew no song. [silent] when the microphone heard nothing at all. */
-    data class NoMatch(val silent: Boolean) : MusicPhase
 
     data class Failed(val message: String) : MusicPhase
 
-    data object NeedsMic : MusicPhase
-
-    /** No recogniser can answer: nothing on the list is on and set up. */
-    data object NeedsProvider : MusicPhase
-
-    /** Data saving holds the clip back until the user says to use data. */
-    data object MeteredAsk : MusicPhase
 }
 
 /**
@@ -74,21 +59,12 @@ data class MusicUi(
 }
 
 sealed interface MusicAction {
-    data object Listen : MusicAction
 
     /** Stop the microphone early and ask about what was heard. */
     data object Stop : MusicAction
 
-    /** Listen even though the phone is playing something itself. */
-    data object ListenAnyway : MusicAction
-
     /** Type the song in [format], or in the default format when null. */
     data class Insert(val format: MusicTextFormat? = null) : MusicAction
-
-    /** Put the song into the field as a picture in [style], or the default style when null. */
-    data class InsertPicture(val style: MusicCardStyle? = null) : MusicAction
-
-    data class PictureStrip(val open: Boolean) : MusicAction
 
     data class Open(val link: MusicLink) : MusicAction
 
@@ -96,17 +72,12 @@ sealed interface MusicAction {
 
     data class Tab(val tab: MusicTab) : MusicAction
 
-    /** A history row: the song back on the Listen tab, ready to insert. */
-    data class HistoryPick(val id: Long) : MusicAction
-
     data class HistoryDelete(val id: Long) : MusicAction
 
     data object HistoryClear : MusicAction
 
     /** Data saving asked; the user says yes for this session. */
     data object UseData : MusicAction
-
-    data object RequestMic : MusicAction
 
     data object OpenSettings : MusicAction
 

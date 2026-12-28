@@ -46,10 +46,10 @@ object MmsSpeech {
         private set
 
     /** Whether the runtime is on this device and build (loads it on first ask). */
-    val runtimeAvailable: Boolean get() = SherpaNative.available
+    val runtimeAvailable: Boolean get() = false
 
     /** Whether this build can run voices at all, counting a module not fetched yet. */
-    val runtimeShipped: Boolean get() = SherpaNative.shipped
+    val runtimeShipped: Boolean get() = false
 
     /**
      * [text] (one piece from [MmsText.pieces]) read by [voice] at [rate]

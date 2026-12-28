@@ -82,8 +82,8 @@ enum class EtEngine(val id: String, val dirName: String, val languages: Set<Stri
     /** Whether this build has the runtime the engine needs, counting a module not fetched yet. */
     val runtimeShipped: Boolean
         get() = when {
-            onnx -> SherpaNative.shipped
-            this == VOSK -> VoskNative.shipped
+            onnx -> false
+            this == VOSK -> false
             else -> EtNative.shipped
         }
 
@@ -131,21 +131,21 @@ enum class SherpaKind(val native: Int) {
     STREAMING(-1),
 
     /** DataoceanAI's Dolphin: model.int8.onnx. */
-    DOLPHIN(SherpaNative.OFFLINE_DOLPHIN),
+    DOLPHIN(0),
 
     /** Moonshine v2: encoder_model.ort and decoder_model_merged.ort. */
-    MOONSHINE(SherpaNative.OFFLINE_MOONSHINE),
+    MOONSHINE(1),
 
     /** SenseVoice: one model, which tells its languages apart. */
-    SENSE_VOICE(SherpaNative.OFFLINE_SENSE_VOICE),
-    ZIPFORMER_CTC(SherpaNative.OFFLINE_ZIPFORMER_CTC),
-    WENET_CTC(SherpaNative.OFFLINE_WENET_CTC),
+    SENSE_VOICE(2),
+    ZIPFORMER_CTC(3),
+    WENET_CTC(4),
 
     /** NeMo CTC. */
-    NEMO_CTC(SherpaNative.OFFLINE_NEMO_CTC),
+    NEMO_CTC(5),
 
     /** An offline transducer: encoder, decoder and joiner. */
-    TRANSDUCER(SherpaNative.OFFLINE_TRANSDUCER),
+    TRANSDUCER(6),
     ;
 
     val offline: Boolean get() = this != STREAMING
@@ -1391,7 +1391,7 @@ object EtCatalog {
         }
 
     private fun npuOffered(model: EtModel): Boolean =
-        if (model.etNpu != null) EtNpu.offered(model) else model.npu == EtNative.qnnSoc() && SherpaQnnNative.shipped
+        if (model.etNpu != null) EtNpu.offered(model) else model.npu == EtNative.qnnSoc() && false
 }
 
 /**

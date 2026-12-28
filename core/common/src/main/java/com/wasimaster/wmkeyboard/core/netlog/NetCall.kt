@@ -97,20 +97,6 @@ class NetCall internal constructor(
         override fun skip(n: Long): Long = super.skip(n).also { received(it) }
     }
 
-    /** An output stream that adds everything written through it to [bytesOut]. */
-    fun countOut(stream: OutputStream): OutputStream = object : FilterOutputStream(stream) {
-        override fun write(b: Int) {
-            out.write(b)
-            sent(1)
-        }
-
-        // FilterOutputStream's own version writes one byte at a time.
-        override fun write(b: ByteArray, off: Int, len: Int) {
-            out.write(b, off, len)
-            sent(len.toLong())
-        }
-    }
-
     internal fun toEntry(id: Long): NetEntry = NetEntry(
         id = id,
         firstMillis = startMillis,

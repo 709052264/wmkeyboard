@@ -29,7 +29,7 @@ import kotlinx.serialization.json.putJsonArray
 object DeepLClient {
 
     /** Longest text we send, matching [TranslateClient.MAX_CHARS]. */
-    const val MAX_CHARS = TranslateClient.MAX_CHARS
+    const val MAX_CHARS = 2500
 
     private const val FREE_HOST = "https://api-free.deepl.com"
     private const val PRO_HOST = "https://api.deepl.com"

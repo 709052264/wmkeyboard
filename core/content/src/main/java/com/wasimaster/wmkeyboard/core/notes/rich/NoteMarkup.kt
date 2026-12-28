@@ -96,9 +96,6 @@ object NoteMarkup {
             return lo
         }
 
-        /** The hidden run [offset] sits strictly inside, or null. */
-        fun hiddenAround(offset: Int): Hidden? = hidden.firstOrNull { offset > it.start && offset < it.end }
-
         /** The hidden runs inside `[start, end)` of the source. */
         fun hiddenIn(start: Int, end: Int): List<Hidden> = hidden.filter { it.start < end && it.end > start }
 
@@ -828,6 +825,4 @@ object NoteMarkup {
     fun images(lineText: String): List<Pair<String, String>> =
         IMAGE.findAll(lineText).map { it.groupValues[1] to it.groupValues[2] }.toList()
 
-    /** One line of pictures, side by side when there are several. */
-    fun imageLine(urls: List<String>): String = urls.joinToString(" ") { "![](${linkSafe(it)})" }
 }

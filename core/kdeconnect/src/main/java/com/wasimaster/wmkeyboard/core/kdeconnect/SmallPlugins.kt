@@ -196,10 +196,6 @@ class RunCommandPlugin internal constructor(host: KdePluginHost) : KdePlugin(hos
     fun stop(deviceId: String): Boolean =
         host.send(deviceId, kdePacket(KdeTypes.RUNCOMMAND_REQUEST) { put("stop", true) })
 
-    fun dismissOutput(deviceId: String) {
-        host.update(deviceId) { it.copy(commands = it.commands.copy(running = null)) }
-    }
-
     override fun onConnected(deviceId: String) {
         refresh(deviceId)
     }

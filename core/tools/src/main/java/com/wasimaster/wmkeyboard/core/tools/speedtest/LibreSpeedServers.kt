@@ -60,15 +60,6 @@ object LibreSpeedServers {
         val city: String
             get() = name.substringBefore('(').substringBefore(',').trim()
 
-        fun toServer(): SpeedTestServer.LibreSpeed = SpeedTestServer.LibreSpeed(
-            base = normaliseBase(server),
-            dlPath = dlURL,
-            ulPath = ulURL,
-            pingPath = pingURL,
-            ipPath = getIpURL,
-            name = name,
-            sponsor = sponsorName,
-        )
     }
 
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
@@ -131,18 +122,6 @@ object LibreSpeedServers {
     fun hostOf(base: String): String =
         normaliseBase(base).substringAfter("://").substringBefore('/').substringBefore(':')
 
-    /** A server from what a provider row holds: its address, nickname and the paths the picker kept. */
-    fun fromCredential(url: String, name: String, extra: Map<String, String>): SpeedTestServer.LibreSpeed =
-        SpeedTestServer.LibreSpeed(
-            base = normaliseBase(url),
-            dlPath = extra[KEY_DL]?.takeIf { it.isNotBlank() } ?: DEFAULT_DL,
-            ulPath = extra[KEY_UL]?.takeIf { it.isNotBlank() } ?: DEFAULT_UL,
-            pingPath = extra[KEY_PING]?.takeIf { it.isNotBlank() } ?: DEFAULT_PING,
-            ipPath = extra[KEY_IP]?.takeIf { it.isNotBlank() } ?: DEFAULT_IP,
-            name = name,
-            sponsor = extra[KEY_SPONSOR].orEmpty(),
-        )
-
     /** The extras a picked [entry] writes onto its credential, beside its address and name. */
     fun extrasOf(entry: Entry): Map<String, String> = buildMap {
         put(KEY_DL, entry.dlURL)
@@ -150,13 +129,6 @@ object LibreSpeedServers {
         put(KEY_PING, entry.pingURL)
         put(KEY_IP, entry.getIpURL)
         if (entry.sponsorName.isNotBlank()) put(KEY_SPONSOR, entry.sponsorName)
-    }
-
-    /** `103.31.178.116 - Vision Technologies Ltd.` → the address and the name; either may be blank. */
-    fun parseIpLine(processed: String): Pair<String, String> {
-        val text = processed.trim()
-        val dash = text.indexOf(" - ")
-        return if (dash < 0) text to "" else text.substring(0, dash).trim() to text.substring(dash + 3).trim()
     }
 
     private const val CACHE_MS = 24L * 60 * 60 * 1000

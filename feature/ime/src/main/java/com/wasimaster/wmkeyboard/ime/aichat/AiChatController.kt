@@ -251,27 +251,6 @@ object AiChatController {
         File(context.applicationContext.filesDir, AiChatStore.FILE_PATH),
     ).also { storeInstance = it }
 
-    /**
-     * Points the store at the user's "keep conversations" answer.
-     *
-     * Called from the screens that open the store rather than read inside it:
-     * `:core:content` knows nothing about settings, and the value is a flow
-     * while `store` is synchronous. The flag is only consulted when a chat is
-     * saved, which happens on send — long after this has landed.
-     */
-    suspend fun applyPersistSetting(context: Context, keep: Boolean) {
-        val target = store(context)
-        if (target.persist == keep) return
-        target.persist = keep
-        // Switching it off has to take what is already on disk with it.
-        if (!keep) withContext(Dispatchers.IO) { target.save() }
-    }
-
-    /** Public form of [touchStore], for settings screens that mutate the store. */
-    fun bumpStoreVersion() {
-        _storeVersion.value++
-    }
-
     private fun touchStore() {
         _storeVersion.value++
     }
@@ -433,35 +412,6 @@ object AiChatController {
     }
 
     /**
-     * Writes the newest answer again. The old answer leaves the transcript
-     * first, and the on-device session with it: its native cache still holds
-     * the answer that is going, so the next send builds a session from the
-     * transcript as it now stands.
-     */
-    fun regenerate(
-        context: Context,
-        settings: KeyboardSettings,
-        conversationId: Long,
-        choice: ModelChoice,
-        incognito: Boolean = false,
-    ) {
-        if (isGenerating) return
-        val appContext = context.applicationContext
-        val store = store(appContext)
-        val conversation = store.get(conversationId) ?: return
-        val messages = conversation.messages
-        val lastUser = messages.indexOfLast { it.role == AiChatMessage.ROLE_USER }
-        // Nothing after the question means there is no answer to write again.
-        if (lastUser < 0 || lastUser == messages.lastIndex) return
-        closeSessionFor(conversationId)
-        store.dropFrom(conversationId, lastUser + 1)
-        store.setLastModelKey(choice.key)
-        store.save()
-        touchStore()
-        launchGeneration(appContext, settings, conversationId, choice, promptAt(conversation, lastUser), incognito = incognito)
-    }
-
-    /**
      * Takes the user's newest message back out of the transcript, with whatever
      * answered it, and returns it for the composer: edit, then send again.
      * Null when there is nothing to take back or an answer is still forming.
@@ -479,39 +429,6 @@ object AiChatController {
         // The pictures go back to the composer with the words, so they are
         // still wanted; the grace in [AiChatImages.prune] keeps them.
         return messages[lastUser]
-    }
-
-    fun deleteConversation(context: Context, conversationId: Long) {
-        val store = store(context.applicationContext)
-        closeSessionFor(conversationId)
-        synchronized(memoryTails) { memoryTails.remove(conversationId) }
-        store.delete(conversationId)
-        store.save()
-        pruneImages(context.applicationContext, store)
-        touchStore()
-    }
-
-    /** Deletes several conversations at once (#882): the list's selection. */
-    fun deleteConversations(context: Context, ids: Collection<Long>) {
-        if (ids.isEmpty()) return
-        val store = store(context.applicationContext)
-        for (id in ids) {
-            closeSessionFor(id)
-            synchronized(memoryTails) { memoryTails.remove(id) }
-            store.delete(id)
-        }
-        store.save()
-        pruneImages(context.applicationContext, store)
-        touchStore()
-    }
-
-    /** The user's own name for a conversation (#882); false when it is gone or [title] is blank. */
-    fun renameConversation(context: Context, conversationId: Long, title: String): Boolean {
-        val store = store(context.applicationContext)
-        if (!store.rename(conversationId, title, byUser = true)) return false
-        store.save()
-        touchStore()
-        return true
     }
 
     private fun launchGeneration(
@@ -664,16 +581,6 @@ object AiChatController {
             .trimEnd('.', '。', '।')
             .trim()
             .take(AiChatStore.MAX_RENAME)
-    }
-
-    /**
-     * Declines a `rename_chat` question still showing (#882): the keyboard's
-     * chat calls this as the keyboard closes, since a name nobody saw
-     * accepted is not one to keep. Other questions are left waiting.
-     */
-    fun declineRenameAsk() {
-        val asking = _run.value?.tools?.lastOrNull { it.awaitingApproval } ?: return
-        if (asking.tool == AiTools.RENAME_CHAT && !asking.isMcp) toolGate.answer(AiToolApproval.DENY)
     }
 
     /**
@@ -1165,15 +1072,6 @@ object AiChatController {
     }
 
     /**
-     * Drops the memory lists kept for open conversations, so each one's next
-     * message picks again: called when the user changed the memory on its
-     * settings screen.
-     */
-    fun forgetMemoryTails() {
-        synchronized(memoryTails) { memoryTails.clear() }
-    }
-
-    /**
      * Takes back what the `remember` call at [useIndex] of the message at
      * [messageIndex] saved: deletes a memory it added, or puts back the
      * wording of one it changed. The line under the answer then says it was
@@ -1405,7 +1303,6 @@ object AiChatController {
         }
     }
 
-
     private fun postPhase(seq: Int, phase: AiPhase) {
         if (seq != runSeq) return
         _run.value = _run.value?.takeIf { it.seq == seq }?.copy(phase = phase)
@@ -1593,21 +1490,6 @@ object AiChatController {
 
     private fun modelName(choice: ModelChoice): String =
         if (choice.provider == AiProvider.ON_DEVICE) choice.localModelId else ""
-
-    /**
-     * Whether the message box's Reasoning switch does anything for [choice]
-     * (#882): a cloud model whose request has a field for it, or an
-     * on-device model that reasons.
-     * Where it does nothing the switch is not shown.
-     */
-    fun reasoningSwitch(settings: KeyboardSettings, choice: ModelChoice?): Boolean = when {
-        choice == null -> false
-        choice.provider == AiProvider.ON_DEVICE -> LocalLlmCatalog.reasons(choice.localModelId)
-        else -> {
-            val chosen = settings.aiThrough(choice.rowKey) ?: settings.ai.copy(provider = choice.provider)
-            AiClient.controlsReasoning(chosen)
-        }
-    }
 
     private const val AI_PARTIAL_INTERVAL_MS = 120L
 

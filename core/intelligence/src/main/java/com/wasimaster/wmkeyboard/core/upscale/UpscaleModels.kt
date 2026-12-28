@@ -137,9 +137,6 @@ object UpscaleModels {
     fun isDownloaded(noBackupFilesDir: File, build: NpuBuild): Boolean =
         npuFile(noBackupFilesDir, build).let { it.isFile && it.length() == build.part.bytes }
 
-    /** The factors on offer. */
-    val FACTORS = intArrayOf(2, 4)
-
     /** Beside the sticker generator's files, so its storage row counts these too. */
     fun dir(noBackupFilesDir: File): File = File(ImageGenModels.root(noBackupFilesDir), "upscale")
 

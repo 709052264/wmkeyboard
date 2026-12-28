@@ -591,9 +591,6 @@ class SnippetIndex private constructor(
     /** True when any snippet at all carries a pattern. */
     val hasPatterns: Boolean = byHead.isNotEmpty() || ungated.isNotEmpty()
 
-    /** True when some pattern has no literal start and must be tried anywhere. */
-    val hasUngated: Boolean = ungated.isNotEmpty()
-
     /**
      * True when some pattern asks before it expands.
      *
@@ -630,18 +627,6 @@ class SnippetIndex private constructor(
         .filter { (key, snippet) -> snippet.id !in asking && key.all(SnippetMatcher::isTriggerWordChar) }
         .keys
         .let { typed -> if (immediateWords.isEmpty()) typed else typed + immediateWords.keys }
-
-    /**
-     * True when some expanding plain trigger opens with a digit, like `123`
-     * (#554). A word-initial digit commits straight to the field and never
-     * reaches the composing buffer, so such a trigger can only be matched by
-     * reading the field back — and the keyboard asks this first, so a user
-     * without one never pays for the read. Immediate triggers are not counted:
-     * they are read back on their own keystroke, not at the space.
-     */
-    val hasDigitLedTriggers: Boolean = plain.any { (key, snippet) ->
-        snippet.id !in asking && key.firstOrNull()?.isDigit() == true && key.all(SnippetMatcher::isTriggerWordChar)
-    }
 
     /** True when some trigger expands on its own last keystroke. */
     val hasImmediateTriggers: Boolean = immediate.isNotEmpty()
@@ -771,14 +756,6 @@ class SnippetIndex private constructor(
         }
         return null
     }
-
-    /**
-     * True when a word starting with [first] could begin a gated pattern.
-     *
-     * This is the free half of the gate: the keyboard asks it about words it
-     * already holds in memory, and only reads the field when it says yes.
-     */
-    fun couldStartAt(first: Char): Boolean = byHead.containsKey(first.lowercaseChar())
 
     /** Ids of the patterns the app stopped for taking too long. */
     fun stopped(): Set<Long> = stopped.toSet()

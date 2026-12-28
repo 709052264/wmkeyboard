@@ -181,8 +181,9 @@ internal fun FeedbackFormHost(settings: LiveSettings) {
             val observer = LifecycleEventObserver { _, event ->
                 when (event) {
                     Lifecycle.Event.ON_START -> if (!registered) {
-                        activity.registerScreenCaptureCallback(activity.mainExecutor, callback)
-                        registered = true
+                        registered = runCatching { // [strip]
+                            activity.registerScreenCaptureCallback(activity.mainExecutor, callback)
+                        }.isSuccess
                     }
                     Lifecycle.Event.ON_STOP -> if (registered) {
                         activity.unregisterScreenCaptureCallback(callback)

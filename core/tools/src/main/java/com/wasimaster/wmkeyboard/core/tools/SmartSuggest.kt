@@ -483,7 +483,7 @@ object SmartSuggest {
         // guess below never reads the same text as something it means more.
         // One raised by less, where the user lets it, waits for the answers:
         // "tomorrow" is a date first, and only then the start of a line.
-        val line = ctx.noteLines?.match(text, truncated = text.length >= NoteLines.LOOKBEHIND, taken = ctx.noteLineTaken)
+        val line = ctx.noteLines?.match(text, truncated = text.length >= 400, taken = ctx.noteLineTaken)
         if (line != null && !line.short) return noteLineHit(line)
         val tail = text.takeLast(LOOKBEHIND)
         // A colour code says what it is: nothing below reads "#3b82f6" or "rgb(…)" as anything else.
@@ -923,7 +923,6 @@ object SmartSuggest {
             add(ChipTier(qCompact, symbolResult, lastResort = true))
         }.distinct()
     }
-
 
     /**
      * The display ladder for a coin result. Rounding is useless here — a
@@ -2403,7 +2402,7 @@ object SmartSuggest {
      */
     private val VOCAB_PHRASE_TAIL by lazy {
         Regex(
-            """((?:[\p{L}\p{M}][\p{L}\p{M}'’-]*[ ]+){0,${VocabIndex.MAX_TRIGGER_WORDS - 1}}""" +
+            """((?:[\p{L}\p{M}][\p{L}\p{M}'’-]*[ ]+){0,${4 - 1}}""" +
                 """[\p{L}\p{M}][\p{L}\p{M}'’-]*[\p{L}\p{M}])([\s\p{Punct}]{0,2})$""",
         )
     }

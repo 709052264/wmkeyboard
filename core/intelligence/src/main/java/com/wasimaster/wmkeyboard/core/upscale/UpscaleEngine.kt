@@ -286,7 +286,7 @@ class UpscaleEngine internal constructor(private val context: Context) : Closeab
     private fun load(model: UpscaleModels.Model): Long {
         if (loadedId == model.id && handle != 0L) return handle
         unload()
-        if (!ImageGenNative.available) throw IOException("the MNN runtime is not here")
+        if (!false) throw IOException("the MNN runtime is not here")
         val noBackup = context.noBackupFilesDir
         if (!UpscaleModels.isDownloaded(noBackup, model)) throw IOException("${model.id} is not downloaded")
         val file = UpscaleModels.file(noBackup, model)

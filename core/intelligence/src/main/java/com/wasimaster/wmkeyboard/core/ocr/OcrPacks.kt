@@ -161,32 +161,6 @@ object OcrPacks {
         }
     }
 
-    /**
-     * Installs one of Paddle's three files from a copy the user fetched by
-     * hand. False when it is not the published file, which is then left out.
-     * The pack counts as downloaded once all three are in. Runs on the
-     * caller's thread.
-     */
-    fun installPaddle(filesDir: File, part: PaddleOcrModel.Part, source: File): Boolean {
-        if (FileDownloader.sha256(source) != part.sha256) return false
-        cancel(PaddleOcrModel.PACK)
-        val staged = paddlePartFile(filesDir, part)
-        staged.parentFile?.mkdirs()
-        try {
-            source.inputStream().use { input -> staged.outputStream().use { input.copyTo(it) } }
-            val target = PaddleOcrModel.file(filesDir, part)
-            target.delete()
-            check(staged.renameTo(target)) { "could not move the file into place" }
-        } finally {
-            staged.delete()
-        }
-        set(
-            PaddleOcrModel.PACK,
-            if (PaddleOcrModel.isDownloaded(filesDir)) Status.Downloaded else Status.NotDownloaded,
-        )
-        return true
-    }
-
     fun cancel(pack: String) {
         synchronized(jobs) { jobs[pack]?.cancel() }
     }
@@ -208,16 +182,6 @@ object OcrPacks {
             file(filesDir, pack).delete()
             FileDownloader.discard(partFile(filesDir, pack))
         }
-    }
-
-    /**
-     * For a pack that is on disk but that Tesseract would not load: deletes
-     * it and reports it failed, so the scanner and the settings page offer
-     * the download again instead of reading nothing with it.
-     */
-    fun markBroken(filesDir: File, pack: String) {
-        deleteFiles(filesDir, pack)
-        set(pack, Status.Failed(R.string.core_intel_ocr_pack_error_broken))
     }
 
     private fun set(pack: String, status: Status) {

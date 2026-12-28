@@ -167,7 +167,6 @@ object T9PinyinComposer : Composer {
         CjkLearning.adjust(NAMESPACE, cand.reading, cand.text, if (personal) cand.source else cand.text, adjustment)
     }
 
-
     /** A candidate, the digits it covers, the reading that produced it, and the decoder's own text. */
     private data class Cand(val text: String, val consumed: Int, val reading: String, val source: String)
 

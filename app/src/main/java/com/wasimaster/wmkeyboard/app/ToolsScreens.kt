@@ -8,7 +8,6 @@ import com.wasimaster.wmkeyboard.core.util.safeString
 import kotlin.math.roundToInt
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.wasimaster.wmkeyboard.ime.ui.PluginIcon
 import com.wasimaster.wmkeyboard.ime.ui.toolColor
 import com.wasimaster.wmkeyboard.core.plugins.displayName
 import com.wasimaster.wmkeyboard.core.plugins.PluginStore
@@ -1073,7 +1072,7 @@ private fun PluginToolsGroup(
                             PluginToolPlace.SECOND_ROW -> R.string.plugins_tile_second_row
                         },
                     ),
-                    leading = { PluginIcon(plugin, tint = plugin.toolColor ?: MaterialTheme.colorScheme.onSurfaceVariant) },
+                    leading = { Unit },
                     trailing = {
                         Switch(
                             checked = place != PluginToolPlace.NONE,

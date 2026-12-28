@@ -172,7 +172,7 @@ object Upscaler {
                 target.parentFile?.mkdirs()
                 var written = 0L
                 withContext(Dispatchers.IO) {
-                    ImageGenDownloads.fetchVerified(part, target, NetSource.DOWNLOAD_UPSCALE) { written = it }
+                    Unit
                 }
                 before += written.coerceAtLeast(part.bytes)
                 onBytes(before, total)

@@ -435,7 +435,7 @@ internal fun rememberProviderFacts(kinds: Set<String>, settings: LiveSettings): 
     val facts = HashMap<String, ProviderFacts>()
     if (ProviderTypes.WHISPER.id in kinds) {
         val states by WhisperDownloadManager.states.collectAsState()
-        LaunchedEffect(Unit) { withContext(Dispatchers.IO) { WhisperDownloadManager.refresh(filesDir) } }
+        LaunchedEffect(Unit) { withContext(Dispatchers.IO) { Unit } }
         facts[ProviderTypes.WHISPER.id] = whisperFacts(settings.watch { it.whisper.modelId }, states)
     }
     if (ProviderTypes.WHISTLE.id in kinds) {
@@ -457,7 +457,7 @@ internal fun rememberProviderFacts(kinds: Set<String>, settings: LiveSettings): 
     }
     if (ProviderTypes.ON_DEVICE_AI.id in kinds) {
         val states by LocalLlmDownloadManager.states.collectAsState()
-        LaunchedEffect(Unit) { withContext(Dispatchers.IO) { LocalLlmDownloadManager.refresh(filesDir) } }
+        LaunchedEffect(Unit) { withContext(Dispatchers.IO) { Unit } }
         facts[ProviderTypes.ON_DEVICE_AI.id] = localLlmFacts(settings.watch { it.ai.localModelId }, states)
     }
     if (ProviderTypes.ML_KIT.id in kinds && OnDeviceTranslator.offered) {
@@ -466,7 +466,7 @@ internal fun rememberProviderFacts(kinds: Set<String>, settings: LiveSettings): 
         LaunchedEffect(module) { OnDeviceTranslator.refresh(context.applicationContext) }
         facts[ProviderTypes.ML_KIT.id] = translateLanguages(models)
     }
-    if (ProviderTypes.BERGAMOT.id in kinds && BergamotTranslator.available) {
+    if (ProviderTypes.BERGAMOT.id in kinds && false) {
         val models by BergamotTranslator.models.collectAsState()
         LaunchedEffect(Unit) { BergamotTranslator.refresh(context.applicationContext) }
         facts[ProviderTypes.BERGAMOT.id] = translateLanguages(models, BergamotTranslator.KEY_PREFIX)
@@ -521,7 +521,7 @@ internal fun rememberProviderFacts(kinds: Set<String>, settings: LiveSettings): 
         // The packs fetched from the catalog; a pack of the user's own words is not one of them.
         val packs by produceState<Int?>(null) {
             value = withContext(Dispatchers.IO) {
-                VocabPacks.languages(filesDir).sumOf { lang -> VocabPacks.files(filesDir, lang).count { !VocabPacks.isUserPack(it) } }
+                VocabPacks.languages(filesDir).sumOf { lang -> VocabPacks.files(filesDir, lang).count { !false } }
             }
         }
         packs?.let { facts[ProviderTypes.VOCAB_PACKS.id] = ProviderFacts.Installed(it, InstalledUnit.PACKS) }

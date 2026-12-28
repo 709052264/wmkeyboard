@@ -42,11 +42,7 @@ sealed interface ChromaAction {
     /** A colour held down: ask WM Chroma for its other formats. */
     data class Formats(val colour: ChromaColour) : ChromaAction
 
-    data object CloseFormats : ChromaAction
-
     data object OpenApp : ChromaAction
-
-    data object GetApp : ChromaAction
 
     data object Retry : ChromaAction
 
@@ -59,83 +55,3 @@ data class ChromaCallbacks(
     val onAction: (ChromaAction) -> Unit = {},
 )
 
-/**
- * The WM Chroma tool: the person's palettes, recent colours and tray from WM Chroma, typed with a
- * tap, and a pick from the screen that comes back typed. Everything is asked of WM Chroma when
- * the panel opens; nothing is kept here but the token of a pick on its way back.
- */
-internal class ChromaController(
-    private val context: Context,
-    private val scope: CoroutineScope,
-    private val insertText: (String) -> Unit,
-    private val haptic: () -> Unit,
-    private val panelOpen: () -> Boolean,
-    private val closePanel: () -> Unit,
-    private val openToolSettings: () -> Unit,
-) {
-    private val state = MutableStateFlow(ChromaUi())
-    val callbacks = ChromaCallbacks(state = state, onAction = ::dispatch)
-
-    private var loadJob: Job? = null
-
-    fun onPanelOpen() {
-        state.update { it.copy(formats = null) }
-        load()
-    }
-
-    /**
-     * The keyboard is back over a field. If a pick was opened from here, WM Chroma may have its
-     * colour ready: collect it and type it. Still picking leaves the token for the next return.
-     */
-    fun onKeyboardShown() {
-        if (!WmChromaBridge.pickPending(context)) return
-        scope.launch {
-            val answer = withContext(Dispatchers.IO) { WmChromaBridge.takePick(context) }
-            if (answer is ChromaAnswer.Ok) {
-                insertText(answer.value.colour.text)
-                // The panel was left open to wait; the colour is typed, so the keys come back.
-                if (panelOpen()) closePanel()
-            }
-        }
-    }
-
-    private fun dispatch(action: ChromaAction) {
-        when (action) {
-            ChromaAction.Pick -> {
-                haptic()
-                if (!WmChromaBridge.startPick(context)) state.update { it.copy(phase = ChromaPhase.Missing) }
-            }
-            is ChromaAction.Insert -> {
-                insertText(action.text)
-                state.update { it.copy(formats = null) }
-            }
-            is ChromaAction.Formats -> {
-                haptic()
-                scope.launch {
-                    val answer = withContext(Dispatchers.IO) { WmChromaBridge.describe(context, action.colour.text) }
-                    if (answer is ChromaAnswer.Ok) state.update { it.copy(formats = answer.value) }
-                }
-            }
-            ChromaAction.CloseFormats -> state.update { it.copy(formats = null) }
-            ChromaAction.OpenApp -> WmChromaBridge.open(context)
-            ChromaAction.GetApp -> WmChromaBridge.openStore(context)
-            ChromaAction.Retry -> load()
-            ChromaAction.OpenSettings -> openToolSettings()
-        }
-    }
-
-    private fun load() {
-        loadJob?.cancel()
-        if (state.value.phase !is ChromaPhase.Ready) state.update { it.copy(phase = ChromaPhase.Loading) }
-        loadJob = scope.launch {
-            val answer = withContext(Dispatchers.IO) { WmChromaBridge.library(context) }
-            val phase = when (answer) {
-                is ChromaAnswer.Ok -> ChromaPhase.Ready(answer.value)
-                ChromaAnswer.Off -> ChromaPhase.Off
-                ChromaAnswer.Missing -> ChromaPhase.Missing
-                ChromaAnswer.Waiting, ChromaAnswer.Failed -> ChromaPhase.Failed
-            }
-            state.update { it.copy(phase = phase) }
-        }
-    }
-}

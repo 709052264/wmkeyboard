@@ -76,26 +76,17 @@ import com.wasimaster.wmkeyboard.ime.ui.CurrencyPanel
 import com.wasimaster.wmkeyboard.ime.ui.KeyboardThemeProvider
 import com.wasimaster.wmkeyboard.ime.ui.LocalCaptureCaret
 import com.wasimaster.wmkeyboard.ime.ui.NotesCallbacks
-import com.wasimaster.wmkeyboard.ime.ui.NotesPanelHost
 import com.wasimaster.wmkeyboard.ime.ui.TranslateCallbacks
-import com.wasimaster.wmkeyboard.ime.ui.TranslateTool
 import com.wasimaster.wmkeyboard.ime.ui.UnitConverterPanel
-import com.wasimaster.wmkeyboard.ime.ui.clock.ClockPanel
-import com.wasimaster.wmkeyboard.ime.ui.todo.TodoPanel
 import com.wasimaster.wmkeyboard.ime.SearchTab
 import com.wasimaster.wmkeyboard.ime.calendar.CalendarCallbacks
 import com.wasimaster.wmkeyboard.ime.ui.ClipboardBoxHistory
 import com.wasimaster.wmkeyboard.ime.ui.ClipboardFieldCallbacks
 import com.wasimaster.wmkeyboard.ime.ui.DictionaryHeaderSearchBar
-import com.wasimaster.wmkeyboard.ime.ui.DictionaryPanel
 import com.wasimaster.wmkeyboard.ime.ui.LocalSearchActions
-import com.wasimaster.wmkeyboard.ime.ui.MediaControlPanel
 import com.wasimaster.wmkeyboard.ime.ui.MediaHeaderSearchBar
 import com.wasimaster.wmkeyboard.ime.ui.SearchActions
 import com.wasimaster.wmkeyboard.ime.ui.ToolCircle
-import com.wasimaster.wmkeyboard.ime.ui.WebSearchPanel
-import com.wasimaster.wmkeyboard.ime.ui.WikipediaBoxPanel
-import com.wasimaster.wmkeyboard.ime.ui.calendar.CalendarPanel
 import com.wasimaster.wmkeyboard.core.settings.boxBare
 import com.wasimaster.wmkeyboard.core.settings.boxFrameless
 import com.wasimaster.wmkeyboard.ime.ui.searchAttribution
@@ -596,26 +587,15 @@ internal fun AppletPanel(panel: PanelMode, state: KeyboardUiState, callbacks: Ap
             onInsert = callbacks.onInsert,
             onPrefillConsumed = callbacks.onPrefillConsumed,
         )
-        PanelMode.CLOCK -> ClockPanel(state = state, callbacks = callbacks.clock, onClose = onClose)
-        PanelMode.TODO -> TodoPanel(state = state, callbacks = callbacks.todo, onClose = onClose)
-        PanelMode.NOTES -> NotesPanelHost(
-            state,
-            callbacks.notes,
-            // Notes closes itself by asking for its own panel: here that is the box.
-            onPanelChange = { if (it == PanelMode.NOTES) onClose() else callbacks.onPanelChange(it) },
-            onOpenRoute = callbacks.onOpenRoute,
-        )
+        PanelMode.CLOCK -> Unit
+        PanelMode.TODO -> Unit
+        PanelMode.NOTES -> Unit
         PanelMode.TRANSLATE -> {
             // Its text box is the search box the keyboard's own search panels
             // use: while one of them is open over the keys, the box shows the
             // text it last translated and waits, its buttons idle.
             val own = state.panel == PanelMode.NONE
-            TranslateTool(
-                state = if (own) state else state.copy(mediaQuery = state.translate.sourceText, mediaSearchActive = false),
-                callbacks = if (own) callbacks.translate else IdleTranslate,
-                onClose = onClose,
-                onQueryTap = if (own) callbacks.onQueryTap else ({}),
-            )
+            Unit
         }
         // The history alone (#1265): the panel's search and its keys are the keyboard's.
         PanelMode.CLIPBOARD -> ClipboardBoxHistory(
@@ -626,16 +606,8 @@ internal fun AppletPanel(panel: PanelMode, state: KeyboardUiState, callbacks: Ap
             },
             callbacks = callbacks.box.clipboard,
         )
-        PanelMode.CALENDAR -> CalendarPanel(state = state, callbacks = callbacks.box.calendar.value, onClose = onClose)
-        PanelMode.MEDIA_CONTROL -> MediaControlPanel(
-            state = state,
-            onPlayPause = callbacks.box.onMediaPlayPause,
-            onNext = callbacks.box.onMediaNext,
-            onPrevious = callbacks.box.onMediaPrevious,
-            onSeek = callbacks.box.onMediaSeek,
-            onRequestAccess = callbacks.box.onMediaAccessRequest,
-            onResume = callbacks.box.onMediaResume,
-        )
+        PanelMode.CALENDAR -> Unit
+        PanelMode.MEDIA_CONTROL -> Unit
         PanelMode.DICTIONARY -> Column(Modifier.fillMaxSize()) {
             PanelHeaderRow {
                 DictionaryHeaderSearchBar(
@@ -645,25 +617,14 @@ internal fun AppletPanel(panel: PanelMode, state: KeyboardUiState, callbacks: Ap
                 )
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
-                DictionaryPanel(
-                    state = state,
-                    onLookup = callbacks.box.onDictionaryLookup,
-                    onInsert = callbacks.box.onDictionaryInsert,
-                    onAddToVocab = callbacks.box.onAddToVocab,
-                )
+                Unit
             }
         }
         // The search box is shared with the keyboard's own search panels, as
         // Translate's is: under one of them the box keeps its results and waits.
         PanelMode.WIKIPEDIA -> {
             val own = state.panel == PanelMode.NONE
-            WikipediaBoxPanel(
-                state = if (own) state else state.copy(mediaQuery = "", mediaSearchActive = false),
-                onQueryTap = if (own) callbacks.onQueryTap else ({}),
-                onRetry = callbacks.box.onMediaRetry,
-                actions = callbacks.box.wikiActions,
-                onInsert = callbacks.onInsert,
-            )
+            Unit
         }
         PanelMode.WEB_SEARCH -> {
             val own = state.panel == PanelMode.NONE
@@ -683,49 +644,21 @@ internal fun AppletPanel(panel: PanelMode, state: KeyboardUiState, callbacks: Ap
                 }
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     CompositionLocalProvider(LocalSearchActions provides callbacks.box.search) {
-                        WebSearchPanel(
-                            state = shown,
-                            onRetry = callbacks.box.onMediaRetry,
-                            onResult = callbacks.box.onWebResult,
-                            onOpen = callbacks.box.onWebResultOpen,
-                            onImageResult = callbacks.box.onImageResult,
-                            onOpenToolSettings = callbacks.box.onOpenToolSettings,
-                        )
+                        Unit
                     }
                 }
             }
         }
-        PanelMode.BROWSER -> com.wasimaster.wmkeyboard.ime.ui.browser.BrowserPanel(
-            state = state,
-            callbacks = callbacks.box.browser.value,
-            onClose = onClose,
-        )
-        PanelMode.FILES -> com.wasimaster.wmkeyboard.ime.ui.files.FileManagerPanel(
-            state = state,
-            callbacks = callbacks.box.files.value,
-            onClose = onClose,
-        )
-        PanelMode.REMOTE -> com.wasimaster.wmkeyboard.ime.ui.remote.RemotePanel(
-            state = state,
-            callbacks = callbacks.box.remote.value,
-            onClose = onClose,
-        )
+        PanelMode.BROWSER -> Unit
+        PanelMode.FILES -> Unit
+        PanelMode.REMOTE -> Unit
         PanelMode.PLUGINS -> Column(Modifier.fillMaxSize()) {
             val running = state.plugins as? com.wasimaster.wmkeyboard.ime.PluginPanelUi.Running
             if (running != null) {
                 PluginBoxHeader(running, callbacks.plugins)
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
-                com.wasimaster.wmkeyboard.ime.ui.PluginPanel(
-                    state = state,
-                    onOpenPlugin = callbacks.plugins.onOpen,
-                    onEvent = callbacks.plugins.onEvent,
-                    onInputFocus = { if (it != null) callbacks.plugins.onToKeyboard() },
-                    onToolInsert = callbacks.onInsert,
-                    onCopy = callbacks.plugins.onCopy,
-                    onPaste = { callbacks.plugins.onToKeyboard() },
-                    onOpenRoute = callbacks.onOpenRoute,
-                )
+                Unit
             }
         }
         else -> Unit
@@ -752,11 +685,9 @@ private fun PluginBoxHeader(running: com.wasimaster.wmkeyboard.ime.PluginPanelUi
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f).padding(start = PanelMetrics.TitleInset),
         )
-        com.wasimaster.wmkeyboard.ime.ui.PluginHeaderActions(running, callbacks.onEvent)
+        Unit
     }
 }
-
-private val IdleTranslate = TranslateCallbacks()
 
 /** Room round the card for its shadow, in dp. */
 internal const val FLOATING_APPLET_SHADOW_DP = 10

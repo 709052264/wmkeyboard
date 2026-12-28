@@ -3,7 +3,6 @@ package com.wasimaster.wmkeyboard.docshots
 import android.graphics.Bitmap
 import com.wasimaster.wmkeyboard.core.tools.speedtest.SpeedCardLayout
 import com.wasimaster.wmkeyboard.core.tools.speedtest.SpeedCardPalette
-import com.wasimaster.wmkeyboard.core.tools.speedtest.SpeedCardRenderer
 import com.wasimaster.wmkeyboard.core.tools.speedtest.SpeedCardSize
 import com.wasimaster.wmkeyboard.core.tools.speedtest.SpeedCardSpec
 import com.wasimaster.wmkeyboard.core.tools.speedtest.SpeedCardStyle
@@ -45,51 +44,7 @@ class SpeedCardRenderTest {
         at = 1_763_300_000_000L,
     )
 
-    private val theme = SpeedCardRenderer.themePalette(
-        background = 0xFF20232A.toInt(),
-        key = 0xFF2E333B.toInt(),
-        accent = 0xFF7C4DFF.toInt(),
-        text = 0xFFFFFFFF.toInt(),
-        muted = 0xFFB0B6BE.toInt(),
-    )
-
     private val out = File("build/docshots/speed-cards").apply { mkdirs() }
-
-    @Test
-    fun `every style size and layout draws a card of its size with something on it`() {
-        for (style in SpeedCardStyle.entries) {
-            for (size in SpeedCardSize.entries) {
-                for (layout in SpeedCardLayout.entries) {
-                    for (upload in listOf(true, false)) {
-                        val spec = SpeedCardSpec(style, size, layout, SpeedUnit.MBPS)
-                        val card = SpeedCardRenderer.render(
-                            if (upload) result else result.copy(upMbps = null, upSamples = emptyList()),
-                            spec,
-                            theme = theme,
-                            previous = result.copy(downMbps = 150.0),
-                            locale = Locale.US,
-                        )
-                        val name = "${style.name}-${size.name}-${layout.name}${if (upload) "" else "-noup"}".lowercase()
-                        assertEquals("$name width", size.width, card.width)
-                        assertEquals("$name height", size.height, card.height)
-                        val palette = SpeedCardPalette.fixed(style) ?: theme
-                        val inked = inkedShare(card, palette.background)
-                        assertTrue("$name is blank ($inked)", inked > MIN_INK)
-                        assertTrue("$name is all ink ($inked)", inked < MAX_INK || style == SpeedCardStyle.GRADIENT)
-                        if (upload) File(out, "$name.png").outputStream().use { card.compress(Bitmap.CompressFormat.PNG, 100, it) }
-                    }
-                }
-            }
-        }
-    }
-
-    @Test
-    fun `a preview is the card scaled down`() {
-        val spec = SpeedCardSpec(SpeedCardStyle.DARK, SpeedCardSize.STORY, SpeedCardLayout.FULL)
-        val preview = SpeedCardRenderer.render(result, spec, scale = 0.25f)
-        assertEquals((spec.size.width * 0.25f).toInt(), preview.width, 1)
-        assertEquals((spec.size.height * 0.25f).toInt(), preview.height, 1)
-    }
 
     /** The share of a grid of sample points that is not [background], so text, graphs and panels. */
     private fun inkedShare(bitmap: Bitmap, background: Int): Float {

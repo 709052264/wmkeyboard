@@ -27,35 +27,9 @@ object VoiceClipGate {
     /** 100 ms at 16 kHz. */
     private const val WINDOW = 1_600
 
-    /** About -50 dBFS: a quiet room, a pocket, or a microphone handing over zeros. */
-    private const val SILENT_LEVEL = 0.003f
-
-    /** About -40 dBFS: something is there, but quieter than anyone speaks into a phone. */
-    private const val FAINT_LEVEL = 0.01f
-
     /** A word or short phrase said this many times running is a decoder loop, not speech. */
     private const val LOOP_REPEATS = 5
     private const val LOOP_MAX_PHRASE = 4
-
-    /** RMS of the loudest [WINDOW] of [pcm]; 0 for a clip shorter than one window. */
-    fun peakLevel(pcm: FloatArray): Float {
-        var peak = 0.0
-        var start = 0
-        while (start + WINDOW <= pcm.size) {
-            var sumSq = 0.0
-            for (i in start until start + WINDOW) sumSq += pcm[i].toDouble() * pcm[i]
-            if (sumSq > peak) peak = sumSq
-            start += WINDOW
-        }
-        return sqrt(peak / WINDOW).toFloat()
-    }
-
-    /** Whether [pcm] is worth transcribing at all. */
-    fun hasSpeech(pcm: FloatArray): Boolean =
-        pcm.size >= MIN_SAMPLES && peakLevel(pcm) >= SILENT_LEVEL
-
-    /** Loud enough to transcribe, too quiet to take a stock phrase from at its word. */
-    fun isFaint(pcm: FloatArray): Boolean = peakLevel(pcm) < FAINT_LEVEL
 
     /**
      * What to type for [text], the transcript of a clip that was [faint] or not;

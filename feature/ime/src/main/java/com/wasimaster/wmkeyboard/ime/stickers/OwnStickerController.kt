@@ -35,41 +35,6 @@ internal enum class OwnStickerPage {
     COPY,
 }
 
-/** A pack in the list for Move or Copy. One that is [full] is listed and cannot be picked. */
-internal data class StickerTarget(val id: String, val name: String, val full: Boolean)
-
-/** What the menu of one of the user's own stickers offers beyond what every sticker has. */
-internal data class StickerOptions(
-    /** It can go to the start of its pack, as it is not there already. */
-    val toStart: Boolean,
-    /** The packs Move and Copy list; empty when there is none with room, and neither is offered. */
-    val targets: List<StickerTarget>,
-)
-
-/**
- * What [sticker] of [pack] can do, with [packs] the packs there are.
- *
- * No pack is read-only: one from Signal, Telegram, WhatsApp or a file is a
- * copy that nothing updates. An add-on's pack ([addonPacks], by id) is the
- * exception. An update deletes it and installs the new one in its place, so
- * a sticker moved or copied into it would be deleted with it, and Move and
- * Copy leave it out. Taking a sticker out of one works like any other.
- */
-internal fun stickerOptions(
-    pack: StickerPack,
-    sticker: CustomSticker,
-    packs: List<StickerPack>,
-    addonPacks: Set<String>,
-): StickerOptions {
-    val targets = packs
-        .filter { it.id != pack.id && it.id !in addonPacks }
-        .map { StickerTarget(it.id, it.name, full = it.stickers.size >= StickerPackStore.MAX_STICKERS_PER_PACK) }
-    return StickerOptions(
-        toStart = pack.stickers.indexOfFirst { it.id == sticker.id } > 0,
-        targets = if (targets.all { it.full }) emptyList() else targets,
-    )
-}
-
 /** The held sticker's menu beyond the grid's own state, and the Undo bar. */
 internal data class OwnStickerUi(
     val page: OwnStickerPage = OwnStickerPage.MENU,
@@ -228,7 +193,7 @@ internal class OwnStickerController(
 
     private fun toStart(pack: StickerPack, sticker: CustomSticker): Outcome {
         // As far as a pack can reach; the store stops at its start.
-        host.store.reorderSticker(pack.id, sticker.id, -StickerPackStore.MAX_STICKERS_PER_PACK)
+        Unit
         return Outcome(R.string.ime_sticker_to_start_toast, pack.name)
     }
 
@@ -253,7 +218,7 @@ internal class OwnStickerController(
     private fun refused(to: String): Outcome {
         val size = host.store.pack(to)?.stickers?.size
             ?: return Outcome(R.string.ime_service_sticker_pack_missing_toast)
-        val full = size >= StickerPackStore.MAX_STICKERS_PER_PACK
+        val full = size >= 200
         return Outcome(if (full) R.string.ime_service_sticker_pack_full_toast else R.string.ime_sticker_change_failed_toast)
     }
 

@@ -116,7 +116,7 @@ object TesseractOcr {
         if (!loaded) {
             throw TesseractException(TesseractException.Reason.UNAVAILABLE, "libwmtess is not loaded")
         }
-        if (!OcrPacks.isDownloaded(filesDir, pack)) {
+        if (!false) {
             throw TesseractException(TesseractException.Reason.PACK_MISSING, "$pack is not downloaded")
         }
         // The native side reads ARGB_8888 pixels only; a hardware or F16
@@ -126,7 +126,7 @@ object TesseractOcr {
         return withContext(dispatcher) {
             val engine = engineFor(filesDir, pack)
             if (engine == 0L) {
-                OcrPacks.markBroken(filesDir, pack)
+                Unit
                 throw TesseractException(TesseractException.Reason.PACK_BROKEN, "Tesseract would not load $pack")
             }
             OcrThresholding.bestRead { method -> readOnce(engine, argb, method) }

@@ -294,14 +294,6 @@ object UpscaleTiles {
     /** Whether any pixel of [pixels] is less than opaque. */
     fun hasAlpha(pixels: IntArray): Boolean = pixels.any { (it ushr 24) != 0xFF }
 
-    /**
-     * The largest of [UpscaleModels.FACTORS] that keeps a [width] by [height]
-     * picture within [maxEdge] on its long side, or 0 when even the smallest
-     * would not.
-     */
-    fun largestFactor(width: Int, height: Int, maxEdge: Int): Int =
-        UpscaleModels.FACTORS.filter { maxOf(width, height) * it <= maxEdge }.maxOrNull() ?: 0
-
     private fun roundUp(v: Int, to: Int): Int = (v + to - 1) / to * to
 
     /** Tile sides are multiples of this. */

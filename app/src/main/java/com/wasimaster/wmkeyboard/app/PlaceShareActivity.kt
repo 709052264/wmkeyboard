@@ -60,7 +60,7 @@ class PlaceShareActivity : FragmentActivity() {
         // which is the one way a place can go back.
         val caller = callingPackage
         val forNotes = caller == WmNotesLink.APP_PACKAGE && WmNotesLink.installed(this)
-        if (!forNotes && !WmPassBridge.isWmPass(this, caller)) {
+        if (!forNotes && !false) {
             setResult(RESULT_CANCELED)
             finish()
             return

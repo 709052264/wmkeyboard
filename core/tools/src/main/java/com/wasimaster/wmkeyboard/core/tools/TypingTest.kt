@@ -29,12 +29,6 @@ enum class TypingTestMode {
     QUOTE,
 }
 
-/** Seconds offered for [TypingTestMode.TIME]. */
-val TypingTestDurations: List<Int> = listOf(15, 30, 60, 120)
-
-/** Word counts offered for [TypingTestMode.WORDS]. */
-val TypingTestWordCounts: List<Int> = listOf(10, 25, 50, 100)
-
 /** How each character the user produced compares to the prompt. */
 enum class CharState {
     /** Not reached yet. */
@@ -92,15 +86,6 @@ data class TypingWordPool(
  * rules for building a pool out of a dictionary for every other language.
  */
 object TypingWordPools {
-
-    /** How many words a pool built out of a dictionary holds. */
-    const val DICTIONARY_POOL_SIZE = 250
-
-    /**
-     * The fewest dictionary words that make a usable pool. Below this the
-     * prompt repeats itself so much that it measures memory, not typing.
-     */
-    const val DICTIONARY_POOL_MIN = 40
 
     val english: TypingWordPool by lazy { TypingWordPool(CommonWords, Quotes) }
 
@@ -433,26 +418,6 @@ fun compareWord(
     return states
 }
 
-/**
- * Where the last orthographic cluster of [text] begins — the letter being
- * built right now, marks and conjunct joins included.
- *
- * A cluster runs from a base character through the combining marks that hang
- * off it, and a virama glues the character after it into the same cluster:
- * ক ি ন ্ ত ু is কি + ন্তু, so this answers 2. Written out rather than left to
- * `BreakIterator` because the standard grapheme rules break Indic conjuncts
- * apart at the virama, which is precisely the join that matters here.
- */
-fun lastClusterStart(text: String): Int {
-    if (text.isEmpty()) return 0
-    var i = text.length - 1
-    while (i > 0) {
-        if (!isCombiningMark(text[i]) && !isVirama(text[i - 1])) break
-        i--
-    }
-    return i
-}
-
 private fun isCombiningMark(c: Char): Boolean {
     val type = Character.getType(c)
     return type == Character.NON_SPACING_MARK.toInt() ||
@@ -584,12 +549,6 @@ fun typingConfigKey(
     }
     return if (languageId == "en" || languageId.isEmpty()) base else "$base@$languageId"
 }
-
-/** The `@id` language suffix of a config key — see [typingConfigKey]. */
-fun typingConfigLanguage(key: String): String = key.substringAfter('@', "")
-
-/** The config key with its language suffix removed. */
-fun typingConfigBase(key: String): String = key.substringBefore('@')
 
 /** The same settings, spelled for a human. */
 fun typingConfigLabel(

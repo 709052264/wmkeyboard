@@ -46,58 +46,6 @@ internal object GmsSubjectCutout {
         }
     }.getOrDefault(false)
 
-    /**
-     * Requests the module, reporting progress from 0 to 1. False when it
-     * cannot be had at all — a Play services stand-in that has no such module,
-     * no network, device policy.
-     */
-    suspend fun ensureModel(context: Context, onProgress: (Float) -> Unit = {}): Boolean =
-        runCancellable {
-            val client = ModuleInstall.getClient(context)
-            val segmenter = SubjectSegmentation.getClient(options())
-            try {
-                val listener = InstallStatusListener { update: ModuleInstallStatusUpdate ->
-                    val progress = update.progressInfo ?: return@InstallStatusListener
-                    val total = progress.totalBytesToDownload
-                    if (total > 0) {
-                        onProgress((progress.bytesDownloaded.toFloat() / total).coerceIn(0f, 1f))
-                    }
-                }
-                val request = ModuleInstallRequest.newBuilder()
-                    .addApi(segmenter)
-                    .setListener(listener)
-                    .build()
-                client.installModules(request).await()
-                client.areModulesAvailable(segmenter).await().areModulesAvailable()
-            } finally {
-                segmenter.close()
-            }
-        }.getOrDefault(false)
-
-    /**
-     * The subject of [image] as an alpha mask, unjudged: whether it is worth
-     * applying is [SubjectCutout]'s call, the same for every engine.
-     *
-     * `enableForegroundBitmap` gives back the input's own pixels with the
-     * background cleared, so the mask is one `extractAlpha` away and there is
-     * no confidence threshold to guess at.
-     */
-    suspend fun cutOut(image: Bitmap): SubjectCutout.Result {
-        val segmenter = runCatching { SubjectSegmentation.getClient(options()) }.getOrNull()
-            ?: return SubjectCutout.Result.ModelUnavailable
-        return try {
-            val result = runCancellable {
-                segmenter.process(InputImage.fromBitmap(image, 0)).await()
-            }.getOrNull() ?: return SubjectCutout.Result.Failed
-            val foreground = result.foregroundBitmap ?: return SubjectCutout.Result.Failed
-            val alpha = foreground.extractAlpha()
-            if (foreground != image) foreground.recycle()
-            SubjectCutout.Result.Ok(alpha)
-        } finally {
-            segmenter.close()
-        }
-    }
-
     private suspend fun <T> Task<T>.await(): T = suspendCancellableCoroutine { cont ->
         addOnSuccessListener { cont.resume(it) }
         addOnFailureListener { if (cont.isActive) cont.cancel(it) }

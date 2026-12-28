@@ -123,13 +123,8 @@ class WhisperRecorder(
     var sourceUsed: MicCapture.Source = capture.source
         private set
 
-    val isRecording: Boolean get() = running
-
     /** The capture's audio session, for [MicBlockWatcher]; 0 when not recording. */
     val audioSessionId: Int get() = record?.audioSessionId ?: 0
-
-    /** The microphone the capture is actually coming from, once it has started; null before or if Android won't say. */
-    val routedDevice: AudioDeviceInfo? get() = runCatching { record?.routedDevice }.getOrNull()
 
     /**
      * The clip has picked up something loud enough to be speech (#921), by

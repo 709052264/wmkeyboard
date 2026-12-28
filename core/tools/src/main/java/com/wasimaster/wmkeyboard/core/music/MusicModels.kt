@@ -58,23 +58,6 @@ data class SongMatch(
     val identity: String get() = (title.trim() + "\u0000" + artist.trim()).lowercase()
 
     companion object {
-        /** The same four digits every service writes a release year as, out of "2019-05-17", "2019" or "17 May 2019". */
-        fun yearOf(date: String?): String =
-            date?.let { Regex("(19|20)\\d\\d").find(it)?.value }.orEmpty()
     }
 }
 
-/** What one try at recognising a clip came to. */
-sealed interface MusicOutcome {
-    /** [match] from the provider [via] (its row key). */
-    data class Match(val match: SongMatch) : MusicOutcome
-
-    /** The provider heard the clip and knew no song in it. */
-    data object NoMatch : MusicOutcome
-
-    /** The provider could not be asked, or refused: [message] says why in the user's words. */
-    data class Failed(val message: String, val cause: Throwable? = null) : MusicOutcome
-}
-
-/** Something a provider said no to for a reason the user can act on, in plain words. */
-class MusicProviderException(message: String, cause: Throwable? = null) : Exception(message, cause)

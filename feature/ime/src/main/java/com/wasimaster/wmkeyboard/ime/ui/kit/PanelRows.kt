@@ -278,12 +278,6 @@ internal fun PanelHeaderRow(modifier: Modifier = Modifier, content: @Composable 
     }
 }
 
-/** The gap after the back button, before a control that does not bring its own. */
-@Composable
-internal fun PanelHeaderLead() {
-    Spacer(Modifier.width(LocalPanelHeader.current.lead))
-}
-
 /** The gap between two controls in a header; [crowded] as for [PanelHeaderButton]. */
 @Composable
 internal fun PanelHeaderGap(crowded: Boolean = false) {

@@ -79,38 +79,6 @@ import com.wasimaster.wmkeyboard.ime.ui.clock.PillButton
 import com.wasimaster.wmkeyboard.ime.ui.frostGlass
 import com.wasimaster.wmkeyboard.ime.ui.kit.PanelField
 
-/** The menu over the bottom bar: the page, the tabs, the lists, and the browser's own. */
-@Composable
-internal fun BrowserMenu(ui: BrowserUi, bookmarked: Boolean, modifier: Modifier, pick: (BrowserAction) -> Unit) {
-    val tab = ui.tab
-    Sheet(modifier.widthIn(min = 210.dp, max = 290.dp)) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 4.dp)) {
-            if (tab != null && !tab.blank) {
-                MenuLine(
-                    if (bookmarked) Icons.Outlined.Bookmark else Icons.Outlined.BookmarkAdd,
-                    stringResource(if (bookmarked) R.string.ime_browser_bookmark_remove else R.string.ime_browser_bookmark_add),
-                    selected = bookmarked,
-                ) { pick(BrowserAction.ToggleBookmark) }
-                MenuLine(Icons.AutoMirrored.Outlined.Input, stringResource(R.string.ime_browser_insert_address)) { pick(BrowserAction.InsertAddress) }
-                MenuLine(Icons.Outlined.ContentCopy, stringResource(R.string.ime_browser_copy_address)) { pick(BrowserAction.CopyAddress) }
-                MenuLine(Icons.Outlined.Share, stringResource(R.string.ime_browser_share)) { pick(BrowserAction.ShareAddress) }
-                MenuLine(Icons.AutoMirrored.Outlined.OpenInNew, stringResource(R.string.ime_browser_open_outside)) { pick(BrowserAction.OpenOutside) }
-                MenuLine(Icons.Outlined.FindInPage, stringResource(R.string.ime_browser_find)) { pick(BrowserAction.OpenFind) }
-                MenuLine(Icons.Outlined.FormatSize, stringResource(R.string.ime_browser_text_size)) { pick(BrowserAction.ShowZoom(true)) }
-                MenuLine(Icons.Outlined.Computer, stringResource(R.string.ime_browser_desktop), selected = tab.desktop) { pick(BrowserAction.ToggleDesktop) }
-            }
-            MenuLine(Icons.Outlined.Add, stringResource(R.string.ime_browser_new_tab)) { pick(BrowserAction.NewTab(incognito = ui.incognito)) }
-            if (!ui.incognito) {
-                MenuLine(Icons.Outlined.VisibilityOff, stringResource(R.string.ime_browser_new_incognito)) { pick(BrowserAction.NewTab(incognito = true)) }
-            }
-            MenuLine(Icons.Outlined.Bookmarks, stringResource(R.string.ime_browser_bookmarks)) { pick(BrowserAction.Show(BrowserFace.BOOKMARKS)) }
-            MenuLine(Icons.Outlined.History, stringResource(R.string.ime_browser_history)) { pick(BrowserAction.Show(BrowserFace.HISTORY)) }
-            MenuLine(Icons.Outlined.DeleteSweep, stringResource(R.string.ime_browser_clear_data)) { pick(BrowserAction.AskClearData) }
-            MenuLine(Icons.Outlined.Tune, stringResource(R.string.ime_browser_settings)) { pick(BrowserAction.Settings) }
-        }
-    }
-}
-
 /** A card's own ground: the theme's popup colour, its corners, and no touch let through to what is under it. */
 @Composable
 private fun Sheet(modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
@@ -340,33 +308,6 @@ private fun LinkCard(card: BrowserCard.Link, modifier: Modifier, act: (BrowserAc
             MenuLine(Icons.Outlined.ContentCopy, stringResource(R.string.ime_browser_link_copy)) { act(BrowserAction.LinkTo(LinkUse.COPY)) }
             MenuLine(Icons.AutoMirrored.Outlined.Input, stringResource(R.string.ime_browser_link_insert)) { act(BrowserAction.LinkTo(LinkUse.INSERT)) }
         }
-    }
-}
-
-/** A short line over the bottom bar, gone by itself or with a tap. */
-@Composable
-internal fun NoticePill(notice: BrowserNotice?, modifier: Modifier, onDismiss: () -> Unit) {
-    val kb = LocalKbTheme.current
-    val time = if (kb.reduceMotion) 0 else 150
-    AnimatedVisibility(visible = notice != null, enter = fadeIn(tween(time)), exit = fadeOut(tween(time)), modifier = modifier) {
-        // The words stay for the fade that takes them away.
-        var last by remember { mutableStateOf(notice) }
-        if (notice != null) last = notice
-        val shape = RoundedCornerShape(50)
-        Text(
-            last?.let { stringResource(it.words) }.orEmpty(),
-            color = kb.popupText,
-            fontSize = 12.5.sp,
-            fontWeight = FontWeight.Medium,
-            maxLines = 2,
-            modifier = Modifier
-                .padding(horizontal = 16.dp)
-                .clip(shape)
-                .background(kb.popup.copy(alpha = 1f))
-                .chipBorder(kb, shape)
-                .clickable(onClick = onDismiss)
-                .padding(horizontal = 14.dp, vertical = 7.dp),
-        )
     }
 }
 

@@ -112,10 +112,6 @@ data class StickerOfferCallbacks(
 internal val StickerTrayHeight = 64.dp
 private val StickerTrayCell = 56.dp
 
-/** Thumbnails the strip style shows before the rest wait behind "+N". */
-private const val StripThumbs = 3
-private val StripThumb = 34.dp
-
 private const val TrayMotionMs = 140
 
 /** The sticker a hold on the tray shows large (#404), and how far above the tray it floats. */
@@ -441,114 +437,6 @@ private class MagnifiedPosition(private val centerX: Int, private val gapPx: Int
         val maxX = (windowSize.width - popupContentSize.width).coerceAtLeast(0)
         val x = (anchorBounds.left + centerX - popupContentSize.width / 2).coerceIn(0, maxX)
         return IntOffset(x, anchorBounds.top - popupContentSize.height - gapPx)
-    }
-}
-
-/**
- * The offer on the suggestion strip, for the two styles that put it there. It
- * shares the row with the word candidates rather than taking it: the word
- * that asked for the stickers may just as well be the start of a sentence.
- */
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-internal fun StickerStripOffer(
-    offer: StickerOffer,
-    style: StickerSuggestStyle,
-    callbacks: StickerOfferCallbacks,
-    modifier: Modifier = Modifier,
-) {
-    val kb = LocalKbTheme.current
-    val loader = rememberMediaImageLoader()
-    val dismissLabel = stringResource(R.string.ime_sticker_offer_dismiss_desc, offer.trigger)
-    if (style == StickerSuggestStyle.STRIP) {
-        val peek = rememberStickerPeek(offer.trigger)
-        Row(
-            modifier = modifier.fillMaxHeight(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            offer.stickers.take(StripThumbs).forEachIndexed { index, pick ->
-                StickerThumb(
-                    pick = pick,
-                    loader = loader,
-                    size = StripThumb,
-                    peek = { peek.of(index) },
-                    onClick = { callbacks.onPick(pick) },
-                    onLongClick = callbacks.onDismiss,
-                    longClickLabel = dismissLabel,
-                )
-            }
-            val rest = offer.stickers.size - StripThumbs
-            if (rest > 0 && !offer.expanded) {
-                OfferPill(onClick = callbacks.onExpand, onLongClick = callbacks.onDismiss, dismissLabel = dismissLabel) {
-                    Text(
-                        text = stringResource(R.string.ime_sticker_offer_more, rest),
-                        color = kb.accent,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 13.sp,
-                    )
-                }
-            }
-        }
-        return
-    }
-    OfferPill(
-        onClick = callbacks.onExpand,
-        onLongClick = callbacks.onDismiss,
-        dismissLabel = dismissLabel,
-        modifier = modifier,
-    ) {
-        offer.stickers.firstOrNull()?.let { first ->
-            AsyncImage(
-                model = first.item.previewUrl,
-                contentDescription = null,
-                imageLoader = loader,
-                modifier = Modifier.size(24.dp),
-                contentScale = ContentScale.Fit,
-            )
-        }
-        Text(
-            text = pluralStringResource(R.plurals.ime_sticker_offer_count, offer.stickers.size, offer.stickers.size),
-            color = kb.accent,
-            fontWeight = FontWeight.SemiBold,
-            fontSize = 13.sp,
-            maxLines = 1,
-            modifier = Modifier.padding(start = 4.dp),
-        )
-    }
-}
-
-/** A strip chip in the house style ([StripIconChip]'s tint and border), holding whatever it is given. */
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun OfferPill(
-    onClick: () -> Unit,
-    onLongClick: () -> Unit,
-    dismissLabel: String,
-    modifier: Modifier = Modifier,
-    content: @Composable () -> Unit,
-) {
-    val kb = LocalKbTheme.current
-    val feedback = LocalKeyPressFeedback.current
-    val shape = kb.chipShape()
-    Row(
-        modifier = modifier
-            .fillMaxHeight()
-            .padding(vertical = 5.dp, horizontal = 4.dp)
-            .clip(shape)
-            .background(kb.accent.copy(alpha = if (kb.dark) 0.20f else 0.11f))
-            .border(1.dp, kb.accent.copy(alpha = 0.32f), shape)
-            .combinedClickable(
-                onClick = onClick,
-                onLongClickLabel = dismissLabel,
-                onLongClick = {
-                    feedback()
-                    onLongClick()
-                },
-            )
-            .padding(horizontal = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        content()
     }
 }
 

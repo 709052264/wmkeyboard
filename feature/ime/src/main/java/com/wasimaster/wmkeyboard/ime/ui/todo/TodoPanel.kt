@@ -136,117 +136,10 @@ import java.time.ZoneOffset
 import kotlin.math.PI
 import kotlin.math.sin
 
-/** The panel's height while its text box shares the window with the key rows. */
-private val TodoTypingHeight = 164.dp
-
-/**
- * The To-do tool (#920) in the panel language the Notes shelf set: a DUE
- * carousel of wide tinted cards for what is overdue or due today, the rest
- * of the tasks as cards in one column, and a floating "Add a task…" pill
- * along the bottom.
- *
- * A card's round box ticks the task, with a spring on the box and a fade on
- * the strike-through; a tap on the card unfolds its steps inside it, each
- * with a box of its own and an "Add a step" line; a long press edits the
- * words, and the card then carries the chips (quick due dates, repeat,
- * delete, type it, add a step, cancel) while the keys type into the header.
- * The header counts what is left, hides what is done for this visit, clears
- * it, and runs the task-app sync when one is set up. Nothing here owns a
- * task: `TodoController` does, and the panel draws what it publishes.
- */
-@Composable
-internal fun TodoPanel(
-    state: KeyboardUiState,
-    callbacks: TodoCallbacks,
-    onClose: () -> Unit,
-) {
-    val kb = LocalKbTheme.current
-    val ui by callbacks.state.collectAsState()
-    val act = callbacks.onAction
-    val typing = state.todoText
-    val focusedRow = state.focusedIndex(FocusRegion.RESULTS)
-    val zone = remember { ZoneId.systemDefault() }
-    val now = System.currentTimeMillis()
-    // Due today and overdue go to the carousel; the split is re-read each
-    // minute at most, since a task crossing midnight is the only thing that
-    // moves one without the list itself changing.
-    val lists = remember(ui.rows, now / MINUTE_MS) { splitDue(ui.rows, now, zone) }
-
-    PanelFocusTarget(
-        panel = PanelMode.TODO,
-        region = FocusRegion.RESULTS,
-        count = if (typing == null) lists.ordered.size else 0,
-        columns = 1,
-    ) { index -> lists.ordered.getOrNull(index)?.let { act(TodoAction.Toggle(it.task.id)) } }
-
-    FullBleedTool(
-        state = state,
-        title = "",
-        onClose = onClose,
-        compact = typing != null,
-        compactHeight = TodoTypingHeight,
-        headerActions = {
-            val ai = ui.ai
-            when {
-                typing != null -> TypingHeader(typing, act)
-                ai != null -> AiHeader(ai, act)
-                else -> ListHeader(ui, act)
-            }
-        },
-    ) {
-        Box(Modifier.fillMaxSize()) {
-            val ai = ui.ai
-            when {
-                !ui.available -> Message(stringResource(R.string.ime_todo_unavailable))
-                typing != null -> TypingBody(ui, typing, now, zone, act)
-                ai != null -> AiHelpBody(ai, act)
-                ui.rows.isEmpty() -> EmptyList(ui, act)
-                else -> TaskList(ui, lists, focusedRow, now, zone, act)
-            }
-            if (ui.available && typing == null && ai == null && ui.rows.isNotEmpty()) {
-                // The way to a new task floats over the list, and steps aside
-                // for the Undo bar, which takes the same place.
-                FloatingAdd(
-                    visible = ui.undo == null,
-                    animate = kb.motion.any,
-                    act = act,
-                    modifier = Modifier.align(Alignment.BottomCenter),
-                )
-            }
-            val undo = ui.undo
-            PanelUndoBar(
-                text = undo?.let {
-                    if (it.cleared) {
-                        pluralStringResource(R.plurals.ime_todo_undo_cleared, it.tasks.size, it.tasks.size)
-                    } else {
-                        stringResource(R.string.ime_todo_undo_deleted)
-                    }
-                }.orEmpty(),
-                visible = undo != null,
-                key = undo,
-                reduceMotion = state.settings.reduceMotion,
-                onUndo = { act(TodoAction.Undo) },
-                onDismiss = { act(TodoAction.UndoDismiss) },
-                modifier = Modifier.align(Alignment.BottomCenter),
-            )
-        }
-    }
-}
-
 // ---- which tasks go where ----
 
 /** How a task's date stands against now: nothing to say, due today, or past. */
 private enum class DueKind { NONE, TODAY, OVERDUE }
-
-/** The carousel's tasks, the column's, and the two in the order the hardware ring walks them. */
-private class TodoLists(val due: List<TodoRow>, val rest: List<TodoRow>) {
-    val ordered: List<TodoRow> = due + rest
-}
-
-private fun splitDue(rows: List<TodoRow>, now: Long, zone: ZoneId): TodoLists {
-    val due = rows.filter { it.task.dueKind(now, zone) != DueKind.NONE }
-    return TodoLists(due, if (due.isEmpty()) rows else rows.filterNot { it in due })
-}
 
 /** An open task's date against [now]; a ticked one has nothing to say however late it was. */
 private fun TodoTask.dueKind(now: Long, zone: ZoneId): DueKind {
@@ -449,98 +342,6 @@ private fun EditChips(task: TodoTask, isTop: Boolean, now: Long, zone: ZoneId, a
 }
 
 // ---- the list ----
-
-/**
- * The DUE label and its carousel when anything is due, then the rest of the
- * tasks as cards in one column, the whole thing one scroll. Cards pop in a
- * beat apart as they first show, and a task that moves (ticked, so it sinks
- * to the bottom) slides to its new place.
- */
-@Composable
-private fun TaskList(
-    ui: TodoUi,
-    lists: TodoLists,
-    focusedRow: Int?,
-    now: Long,
-    zone: ZoneId,
-    act: (TodoAction) -> Unit,
-) {
-    val kb = LocalKbTheme.current
-    val animate = kb.motion.any
-    val listState = rememberLazyListState()
-    // The label and the carousel sit ahead of the column's own cards.
-    val head = if (lists.due.isNotEmpty()) 2 else 0
-    ScrollFocusIntoView(focusedRow) { index ->
-        listState.animateScrollToItem(if (index < lists.due.size) 0 else head + (index - lists.due.size))
-    }
-    val focusedId = focusedRow?.let { lists.ordered.getOrNull(it)?.task?.id }
-    LazyColumn(
-        state = listState,
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
-            start = 12.dp,
-            top = 4.dp,
-            end = 12.dp,
-            // Room under the last cards for the add pill, or the Undo bar while it is up.
-            bottom = if (ui.undo != null) UndoBarClearance else AddPillClearance,
-        ),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        if (lists.due.isNotEmpty()) {
-            item(key = "due-label") { DueLabel() }
-            item(key = "due-shelf") {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    itemsIndexed(lists.due, key = { _, row -> row.task.id }) { index, row ->
-                        TaskCard(
-                            row = row,
-                            expanded = row.task.id in ui.expanded,
-                            focused = focusedId == row.task.id,
-                            kind = row.task.dueKind(now, zone),
-                            index = index,
-                            now = now,
-                            act = act,
-                            modifier = Modifier
-                                .width(DueCardWidth)
-                                .animateItem(fadeInSpec = null, fadeOutSpec = null, placementSpec = if (animate) kitSpringGentle() else null),
-                        )
-                    }
-                }
-            }
-        }
-        itemsIndexed(lists.rest, key = { _, row -> row.task.id }) { index, row ->
-            TaskCard(
-                row = row,
-                expanded = row.task.id in ui.expanded,
-                focused = focusedId == row.task.id,
-                kind = DueKind.NONE,
-                index = index + head,
-                now = now,
-                act = act,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .animateItem(fadeInSpec = null, fadeOutSpec = null, placementSpec = if (animate) kitSpringGentle() else null),
-            )
-        }
-    }
-}
-
-/** "DUE" in small caps with a clock beside it. */
-@Composable
-private fun DueLabel() {
-    val kb = LocalKbTheme.current
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 2.dp, top = 2.dp)) {
-        Icon(Icons.Outlined.Schedule, contentDescription = null, tint = kb.accent, modifier = Modifier.size(11.dp))
-        Spacer(Modifier.width(5.dp))
-        Text(
-            stringResource(R.string.ime_todo_due_section).uppercase(),
-            color = kb.secondaryText,
-            fontSize = 10.sp,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = 1.sp,
-            maxLines = 1,
-        )
-    }
-}
 
 // ---- a task's card ----
 
@@ -870,145 +671,6 @@ private fun RowScope.AiHeader(ai: TodoAiUi, act: (TodoAction) -> Unit) {
     Spacer(Modifier.width(4.dp))
 }
 
-/**
- * The talk about one task: what the user said, what the AI answered, the
- * answer being written, and under it the newest proposal, each part with
- * the button that adds it. Nothing here changes the list by itself.
- */
-@Composable
-private fun AiHelpBody(ai: TodoAiUi, act: (TodoAction) -> Unit) {
-    val kb = LocalKbTheme.current
-    val listState = rememberLazyListState()
-    // What the list holds, by key: "intro", "m<index>", "partial", "plan", "note".
-    val plan = ai.plan
-    val note = ai.note
-    val keys = buildList {
-        if (ai.messages.isEmpty() && !ai.running) add("intro")
-        ai.messages.forEachIndexed { i, message -> if (message.shown.isNotBlank()) add("m$i") }
-        if (ai.running) add("partial")
-        if (plan != null && !ai.running) add("plan")
-        if (note != null) add("note")
-    }
-    // The newest line in sight as the talk grows.
-    androidx.compose.runtime.LaunchedEffect(keys.size, ai.running, note) {
-        if (keys.isNotEmpty()) listState.animateScrollToItem(keys.lastIndex)
-    }
-    LazyColumn(
-        state = listState,
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        items(keys, key = { it }) { key ->
-            when {
-                key == "intro" -> Text(stringResource(R.string.ime_todo_ai_intro), color = kb.secondaryText, fontSize = 12.sp)
-                key == "partial" -> AiWriting(ai.partial)
-                key == "plan" && plan != null -> AiPlanCard(plan, ai.applied, act)
-                key == "note" && note != null -> Text(
-                    note,
-                    color = if (ai.failed) kb.accent else kb.secondaryText,
-                    fontSize = 12.sp,
-                    fontWeight = if (ai.failed) FontWeight.SemiBold else FontWeight.Normal,
-                )
-                key.startsWith("m") -> ai.messages.getOrNull(key.drop(1).toIntOrNull() ?: -1)?.let {
-                    AiBubble(it.shown, fromUser = it.fromUser)
-                }
-            }
-        }
-    }
-}
-
-/** One line of the talk: the user's on the trailing side in the selected-chip colour, the AI's on the leading side. */
-@Composable
-private fun AiBubble(text: String, fromUser: Boolean) {
-    val kb = LocalKbTheme.current
-    val shape = kb.chipShape()
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = if (fromUser) Arrangement.End else Arrangement.Start) {
-        Text(
-            text,
-            color = if (fromUser) kb.chipActiveText else kb.suggestionText,
-            fontSize = 13.sp,
-            modifier = Modifier
-                .widthIn(max = AiBubbleMaxWidth)
-                .clip(shape)
-                .background(if (fromUser) kb.chipActive else kb.chip.copy(alpha = kb.chip.alpha * 0.75f))
-                .chipBorder(kb, shape)
-                .padding(horizontal = 10.dp, vertical = 7.dp),
-        )
-    }
-}
-
-/** The answer as it is written, or a spinner until its first words. */
-@Composable
-private fun AiWriting(partial: String) {
-    val kb = LocalKbTheme.current
-    if (partial.isNotBlank()) {
-        AiBubble(partial, fromUser = false)
-        return
-    }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp, color = kb.accent)
-        Spacer(Modifier.width(8.dp))
-        Text(stringResource(R.string.ime_todo_ai_thinking), color = kb.secondaryText, fontSize = 12.sp)
-    }
-}
-
-/**
- * The newest proposal: a new wording with its button, the steps with their
- * minutes, and the buttons that add the steps, book them, or start a
- * Pomodoro. A part already added says so and does nothing more.
- */
-@Composable
-private fun AiPlanCard(plan: TodoAiPlan, applied: Set<TodoAiPart>, act: (TodoAction) -> Unit) {
-    val kb = LocalKbTheme.current
-    val shape = kb.cardShape()
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .frostGlass(kb, shape, FrostSurface.CARDS)
-            .background(kb.chip.copy(alpha = kb.chip.alpha * 0.75f))
-            .chipBorder(kb, shape)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        val rewrite = plan.rewrite
-        if (rewrite != null) {
-            AiPlanLabel(stringResource(R.string.ime_todo_ai_rewrite_label))
-            Text(rewrite, color = kb.suggestionText, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-            PartChip(applied, act, TodoAiPart.REWRITE, stringResource(R.string.ime_todo_ai_use_rewrite))
-        }
-        if (plan.steps.isNotEmpty()) {
-            AiPlanLabel(stringResource(R.string.ime_todo_ai_steps_label))
-            for (step in plan.steps) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("•", color = kb.accent, fontSize = 13.sp, modifier = Modifier.padding(end = 6.dp))
-                    Text(step.text, color = kb.suggestionText, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                    val minutes = step.minutes
-                    if (minutes != null) {
-                        Text(
-                            stringResource(R.string.ime_todo_ai_minutes, minutes),
-                            color = kb.secondaryText,
-                            fontSize = 11.sp,
-                            modifier = Modifier.padding(start = 8.dp),
-                        )
-                    }
-                }
-            }
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
-        ) {
-            if (plan.steps.isNotEmpty()) {
-                PartChip(applied, act, TodoAiPart.STEPS, pluralStringResource(R.plurals.ime_todo_ai_add_steps, plan.steps.size, plan.steps.size))
-            }
-            PartChip(applied, act, TodoAiPart.CALENDAR, stringResource(R.string.ime_todo_ai_put_on_calendar))
-            PartChip(applied, act, TodoAiPart.POMODORO, stringResource(R.string.ime_todo_ai_start_pomodoro))
-        }
-    }
-}
-
 /** One part's button; once that part is added it says so and does nothing more. */
 @Composable
 private fun PartChip(applied: Set<TodoAiPart>, act: (TodoAction) -> Unit, part: TodoAiPart, label: String) {
@@ -1019,111 +681,9 @@ private fun PartChip(applied: Set<TodoAiPart>, act: (TodoAction) -> Unit, part: 
     ) { if (!done) act(TodoAction.AiApply(part)) }
 }
 
-@Composable
-private fun AiPlanLabel(text: String) {
-    val kb = LocalKbTheme.current
-    Text(
-        text.uppercase(),
-        color = kb.secondaryText,
-        fontSize = 10.sp,
-        fontWeight = FontWeight.SemiBold,
-        letterSpacing = 1.sp,
-        maxLines = 1,
-    )
-}
-
-/** How wide a line of the talk grows before it wraps. */
-private val AiBubbleMaxWidth = 300.dp
-
 // ---- the way to a new task ----
 
-/**
- * The floating "Add a task…" pill, fading and sliding in and out. A
- * function of its own so the AnimatedVisibility resolves against the Box
- * it floats in and not a Column further out.
- */
-@Composable
-private fun FloatingAdd(visible: Boolean, animate: Boolean, act: (TodoAction) -> Unit, modifier: Modifier = Modifier) {
-    AnimatedVisibility(
-        visible = visible,
-        modifier = modifier,
-        enter = if (animate) fadeIn(tween(PILL_MS)) + slideInVertically(tween(PILL_MS)) { it / 2 } else fadeIn(snap()),
-        exit = if (animate) fadeOut(tween(PILL_MS)) + slideOutVertically(tween(PILL_MS)) { it / 2 } else fadeOut(snap()),
-    ) {
-        AddPill(act, Modifier.padding(horizontal = 12.dp).padding(bottom = 10.dp))
-    }
-}
-
-/** The pill along the bottom: a tap, or its + button, starts a new task. */
-@Composable
-private fun AddPill(act: (TodoAction) -> Unit, modifier: Modifier = Modifier) {
-    val kb = LocalKbTheme.current
-    val feedback = LocalKeyPressFeedback.current
-    val shape = kb.chipShape()
-    val source = remember { MutableInteractionSource() }
-    val newTask = {
-        feedback()
-        act(TodoAction.StartNew)
-    }
-    Row(
-        modifier
-            .fillMaxWidth()
-            .height(AddPillHeight)
-            .pressScale(source, kb.motion.any)
-            .clip(shape)
-            // The board under the chip colour, so a translucent chip theme
-            // still reads over the cards scrolling beneath.
-            .background(kb.board)
-            .frostGlass(kb, shape, FrostSurface.CARDS)
-            .background(kb.chip)
-            .chipBorder(kb, shape)
-            .clickable(interactionSource = source, indication = null, onClick = newTask)
-            .padding(start = 16.dp, end = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            stringResource(R.string.ime_todo_add_hint),
-            color = kb.secondaryText,
-            fontSize = 13.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        Spacer(Modifier.width(8.dp))
-        Box(
-            Modifier
-                .size(32.dp)
-                .clip(CircleShape)
-                .background(kb.accent)
-                .clickable(onClick = newTask),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                Icons.Outlined.Add,
-                contentDescription = stringResource(R.string.ime_todo_add_action),
-                tint = maxContrastOn(kb.accent),
-                modifier = Modifier.size(18.dp),
-            )
-        }
-    }
-}
-
 // ---- empty, and unavailable ----
-
-@Composable
-private fun EmptyList(ui: TodoUi, act: (TodoAction) -> Unit) {
-    EmptyState(
-        icon = Icons.Outlined.Checklist,
-        title = stringResource(if (ui.doneCount > 0) R.string.ime_todo_empty_hidden else R.string.ime_todo_empty),
-        body = stringResource(R.string.ime_todo_empty_hint),
-    ) {
-        PillButton(
-            label = stringResource(R.string.ime_todo_add_action),
-            icon = Icons.Outlined.Add,
-            primary = true,
-        ) { act(TodoAction.StartNew) }
-    }
-}
 
 @Composable
 private fun Message(text: String) {
@@ -1166,13 +726,10 @@ private fun repeatLabel(repeat: TodoRepeat?): Int = when (repeat?.unit) {
     TodoRepeatUnit.YEAR -> R.string.ime_todo_repeat_year
 }
 
-/** A due card's size: wide enough for a task and its date, short enough for the next to peek. */
-private val DueCardWidth = 230.dp
 private val DueCardMinHeight = 84.dp
 
 /** The add pill's height, and the room under the last cards so they scroll clear of it. */
 private val AddPillHeight = 44.dp
-private val AddPillClearance = 64.dp
 
 /** How far a due card's tint goes: a wash, not a fill. */
 private const val TINT_ALPHA = 0.16f
@@ -1192,5 +749,4 @@ private const val TICK_SWELL = 0.14f
 private const val POP_STAGGER_CAP = 7
 
 private const val STRIKE_MS = 220
-private const val PILL_MS = 180
 private const val MINUTE_MS = 60_000L

@@ -110,7 +110,6 @@ object EtDownloadManager {
         _states.update { it + (model.id to status) }
     }
 
-
     private suspend fun download(filesDir: File, model: EtModel) {
         val dir = EtStore.dir(filesDir, model).apply { mkdirs() }
         val stillNeeded = model.files.sumOf { f ->

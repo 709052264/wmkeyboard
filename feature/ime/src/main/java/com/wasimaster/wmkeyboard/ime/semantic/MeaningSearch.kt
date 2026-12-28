@@ -92,9 +92,6 @@ internal class MeaningSearch(private val context: Context, private val scope: Co
 
     private val picturesEnabled: Boolean get() = enabled && settings.pictures && Embeddings.picturesAvailable(context)
 
-    /** Whether pictures can be searched now, for the gallery's search box. Cheap, like [enabled]. */
-    val picturesReady: Boolean get() = picturesEnabled
-
     /** From the settings collector. Off deletes every index; they are copies of private text. */
     fun configure(next: SemanticSearchSettings, userUnlocked: Boolean) {
         val wasOn = settings.enabled
@@ -234,41 +231,6 @@ internal class MeaningSearch(private val context: Context, private val scope: Co
     }
 
     /**
-     * Gives every untagged sticker in [untagged] (keys `"<packId>/<stickerId>"`)
-     * the emoji whose names sit closest to its picture, and those names'
-     * words, for the trigger index to offer it by. Needs the sticker and emoji
-     * indexes, so it runs after a sticker pass. [emojiName] is the catalogue's
-     * name for an emoji, or null.
-     */
-    fun refreshStickerTags(untagged: Set<String>, emojiName: (String) -> String?, onDone: () -> Unit) {
-        if (!picturesEnabled || !settings.tagStickers) return
-        scope.launch {
-            val tags: Map<String, List<String>> = withContext(worker) {
-                loadEmoji()
-                val stickers = indexOf(MeaningSpace.STICKERS)
-                val emoji = indexOf(MeaningSpace.EMOJI)
-                if (emoji.size == 0) return@withContext emptyMap()
-                val out = HashMap<String, List<String>>()
-                for (key in untagged) {
-                    val vector = stickers.vectorOf(key) ?: continue
-                    val picked = emoji.search(vector, MeaningRank.TAG).map { it.key }
-                    if (picked.isEmpty()) continue
-                    val words = picked.flatMap { e -> emojiName(e)?.split(' ').orEmpty() }
-                        .filter { it.length >= MIN_TAG_WORD }
-                        .distinct()
-                    out[key] = picked + words
-                }
-                out
-            }
-            if (tags != stickerTags) {
-                stickerTags = tags
-                stickerTagsVersion++
-                onDone()
-            }
-        }
-    }
-
-    /**
      * Lets go of the indexes read into memory; the next query, pass or
      * neighbour look-up reads its space back from the file. Main thread.
      *
@@ -333,9 +295,6 @@ internal class MeaningSearch(private val context: Context, private val scope: Co
 
         /** Pictures per pass: each costs a vision pass as well as a text one. */
         private const val PICTURE_BUDGET = 32
-
-        /** Words of an emoji's name shorter than this are not tags ("of", "a"). */
-        private const val MIN_TAG_WORD = 3
 
         /**
          * Where the indexes live: derived from the user's own things, so not

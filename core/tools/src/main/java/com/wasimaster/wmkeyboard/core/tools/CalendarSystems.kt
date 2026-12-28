@@ -55,11 +55,6 @@ object CalendarSystems {
 
     // ---- Bengali (revised Bangladeshi) ----
 
-    val bengaliMonths = listOf(
-        "বৈশাখ", "জ্যৈষ্ঠ", "আষাঢ়", "শ্রাবণ", "ভাদ্র", "আশ্বিন",
-        "কার্তিক", "অগ্রহায়ণ", "পৌষ", "মাঘ", "ফাল্গুন", "চৈত্র",
-    )
-
     private fun bengaliMonthLengths(boishakhGregorianYear: Int): IntArray {
         // Falgun spans February of the following Gregorian year and absorbs
         // its leap day.
@@ -80,36 +75,6 @@ object CalendarSystems {
         return SimpleDate(startYear - 593, m + 1, offset + 1)
     }
 
-    fun bengaliDigits(value: Int): String =
-        value.toString().map { c -> if (c in '0'..'9') ('০' + (c - '0')) else c }
-            .joinToString("")
-
     // ---- Hijri (tabular) ----
 
-    val hijriMonths = listOf(
-        "Muharram", "Safar", "Rabi' al-Awwal", "Rabi' al-Thani",
-        "Jumada al-Awwal", "Jumada al-Thani", "Rajab", "Sha'ban",
-        "Ramadan", "Shawwal", "Dhu al-Qi'dah", "Dhu al-Hijjah",
-    )
-
-    /**
-     * Classic integer algorithm for the civil tabular calendar (epoch
-     * 16 July 622, leap years 2,5,7,10,13,16,18,21,24,26,29 of each
-     * 30-year cycle). [adjustDays] shifts the input date to track local
-     * moon sightings.
-     */
-    fun toHijri(year: Int, month: Int, day: Int, adjustDays: Int = 0): SimpleDate {
-        val jdn = gregorianToJdn(year, month, day) + adjustDays
-        var l = jdn - 1948440 + 10632
-        val n = (l - 1) / 10631
-        l = l - 10631 * n + 354
-        val j = ((10985 - l) / 5316) * ((50 * l) / 17719) +
-            (l / 5670) * ((43 * l) / 15238)
-        l = l - ((30 - j) / 15) * ((17719 * j) / 50) -
-            (j / 16) * ((15238 * j) / 43) + 29
-        val m = (24 * l) / 709
-        val d = l - (709 * m) / 24
-        val y = 30 * n + j - 30
-        return SimpleDate(y.toInt(), m.toInt(), d.toInt())
-    }
 }

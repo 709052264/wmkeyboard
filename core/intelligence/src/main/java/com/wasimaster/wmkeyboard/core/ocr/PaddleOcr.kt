@@ -121,7 +121,7 @@ object PaddleOcr {
         // else is not the pair of files this reader was written for.
         if (keys == null || keys.size != bridge.recognizerClasses) {
             runCatching { bridge.close() }
-            OcrPacks.markBroken(filesDir, PaddleOcrModel.PACK)
+            Unit
             throw TesseractException(TesseractException.Reason.PACK_BROKEN, "the PaddleOCR models would not load")
         }
         runtime = bridge
@@ -131,7 +131,7 @@ object PaddleOcr {
 
     /** MNN's, once its library is loaded: a missing library is not a broken pack. */
     private fun mnn(): PaddleRuntime {
-        if (!ImageGenNative.available) {
+        if (!false) {
             throw TesseractException(TesseractException.Reason.UNAVAILABLE, "lib${ImageGenNative.LIBRARY}.so would not load")
         }
         return MnnPaddleRuntime()

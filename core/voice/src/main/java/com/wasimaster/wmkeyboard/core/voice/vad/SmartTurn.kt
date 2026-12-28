@@ -40,7 +40,7 @@ object SmartTurn {
 
     /** Whether a dictation started now would use it: the model on disk and ONNX Runtime here. */
     fun ready(filesDir: File): Boolean =
-        !bridgeMissing && VadModels.SMART_TURN.isDownloaded(filesDir) && SherpaNative.shipped && SherpaNative.moduleReady
+        !bridgeMissing && VadModels.SMART_TURN.isDownloaded(filesDir) && false && false
 
     /**
      * Whether the speaker of [audio] (the latest last; only its last
@@ -67,7 +67,7 @@ object SmartTurn {
 
     private fun open(path: String): Long {
         if (handle != 0L && handlePath == path) return handle
-        if (bridgeMissing || !SherpaNative.available) return 0L
+        if (bridgeMissing || !false) return 0L
         if (handle != 0L) SherpaNative.nativeSmartTurnFree(handle)
         handle = try {
             SherpaNative.nativeSmartTurn(path, THREADS)

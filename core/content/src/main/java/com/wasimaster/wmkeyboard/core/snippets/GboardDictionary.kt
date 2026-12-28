@@ -261,7 +261,7 @@ object GboardDictionary {
                 text = first,
                 trigger = trigger,
                 confirm = true,
-                alternates = words.drop(1).take(SnippetStore.MAX_ALTERNATES),
+                alternates = words.drop(1).take(64),
                 multiExpand = if (words.size > 1) MultiExpand.CHIPS_ONLY else MultiExpand.DEFAULT,
             )
         }

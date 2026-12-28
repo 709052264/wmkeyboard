@@ -239,7 +239,6 @@ data class PowerSavingSettings(
  */
 const val POWER_SAVING_THEME_ID = "builtin_pitch"
 
-
 /**
  * How long the keyboard waits, once hidden, before it lets go of its loaded
  * models: [normalMs] as usual, [SAVING_IDLE_RELEASE_MS] while power saving is

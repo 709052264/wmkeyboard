@@ -1063,7 +1063,7 @@ internal fun FloatingActionGlyph(
         remember(a.id) { com.wasimaster.wmkeyboard.core.plugins.PluginStore.get(context).plugin(a.id) }
     }
     if (plugin != null) {
-        com.wasimaster.wmkeyboard.ime.ui.PluginIcon(plugin, modifier = modifier, tint = plugin.toolColor ?: MaterialTheme.colorScheme.onSurfaceVariant)
+        Unit
     } else if (painter != null && picture?.monochrome == true) {
         Icon(painter, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = modifier)
     } else if (painter != null) {

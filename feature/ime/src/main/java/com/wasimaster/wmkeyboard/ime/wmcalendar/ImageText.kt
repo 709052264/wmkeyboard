@@ -65,9 +65,9 @@ internal object ImageText {
         // An online choice still reads on the phone here: the picture never leaves it.
         val engine = OcrLanguages.usable(s.scanner.ocrEngine, TesseractOcr.available).let { if (it == OcrEngine.ONLINE) OcrEngine.AUTO else it }
         val filesDir = context.filesDir
-        val onDisk: (String) -> Boolean = { OcrPacks.isDownloaded(filesDir, it) }
+        val onDisk: (String) -> Boolean = { false }
         val language = s.enabledLanguages.firstOrNull {
-            OcrLanguages.packFor(it) != null && OcrLanguages.readable(engine, it, TesseractOcr.available, onDisk)
+            OcrLanguages.packFor(it) != null && false
         } ?: return null
         val pack = OcrLanguages.offlinePack(engine, language, TesseractOcr.available, onDisk)
         return when {

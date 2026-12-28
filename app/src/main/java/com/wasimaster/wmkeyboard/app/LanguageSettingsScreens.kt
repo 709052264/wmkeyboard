@@ -547,7 +547,6 @@ internal fun languageData(langId: String): LanguageData {
     return data.copy(bytes = data.approxBytes(AUTO_DOWNLOAD_SIZE))
 }
 
-
 /**
  * Whether the connection in use right now is one Android counts as metered.
  *

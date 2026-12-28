@@ -289,28 +289,6 @@ object MediaPrep {
         return sample
     }
 
-    /**
-     * About how many bytes [item] will be once prepared at [quality], for the
-     * total the send bar shows. A guess, from the pixel count: about 1.6 bits
-     * a pixel at HD-ish JPEG quality, which is what phone photos land at.
-     */
-    fun estimateBytes(item: GalleryItem, quality: GalleryQuality, edited: Boolean = false): Long {
-        if (item.kind != GalleryKind.IMAGE && !edited) return item.size
-        if (quality == GalleryQuality.ORIGINAL && !edited) return item.size
-        val maxEdge = if (quality.maxEdge > 0) quality.maxEdge else MAX_DECODE_EDGE
-        if (item.width <= 0 || item.height <= 0) return item.size
-        val (w, h) = targetSize(item.width, item.height, maxEdge)
-        val bitsPerPixel = when (quality) {
-            GalleryQuality.ORIGINAL -> 2.4
-            GalleryQuality.HD -> 1.8
-            GalleryQuality.STANDARD -> 1.5
-            GalleryQuality.SMALL -> 1.3
-        }
-        val guess = (w.toLong() * h * bitsPerPixel / 8).toLong()
-        // A re-encode does not come out bigger than a file that was already small.
-        return if (item.size > 0) minOf(guess, item.size) else guess
-    }
-
     // ---- Metadata ------------------------------------------------------
 
     /** Whether [ExifInterface] can write this type back; HEIF it can only read. */

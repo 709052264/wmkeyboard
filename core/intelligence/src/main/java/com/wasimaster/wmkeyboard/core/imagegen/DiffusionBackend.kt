@@ -37,7 +37,7 @@ internal class MnnBackend(dir: File, private val spec: ModelSpec, threads: Int, 
     private val vae: Long
 
     init {
-        if (!ImageGenNative.available) throw IOException("the MNN runtime is not here")
+        if (!false) throw IOException("the MNN runtime is not here")
         // The text encoder runs once per prompt: the CPU, so the GPU's
         // compile time goes to the two networks that run many times.
         text = load(dir, "text_encoder.mnn", arrayOf("ids"), arrayOf("h"), threads, null)
@@ -100,7 +100,7 @@ internal class MnnBackend(dir: File, private val spec: ModelSpec, threads: Int, 
                 ImageGenNative.nativeLoad(file.absolutePath, inputs, outputs, threads)
             } else {
                 ImageGenNative.nativeLoadOn(
-                    file.absolutePath, inputs, outputs, threads, ImageGenNative.COMPUTE_GPU, gpuCache.absolutePath,
+                    file.absolutePath, inputs, outputs, threads, 1, gpuCache.absolutePath,
                 )
             }
             if (handle == 0L) throw IOException("MNN could not load ${file.name}")

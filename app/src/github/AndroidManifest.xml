@@ -14,7 +14,6 @@
        install it, and nothing is installed until the user presses Install.
        The app never installs any other package.
     -->
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <!--
        API 31 and up. Lets Android skip its own install screen once this app is
@@ -23,7 +22,6 @@
        is being replaced was made by a browser or by adb, and some devices show
        it every time regardless. The flow treats the confirmation as normal.
     -->
-    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
 
     <application>
         <!--

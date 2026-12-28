@@ -185,7 +185,7 @@ object EtCustomModels {
         val keep = qwen3Parts(files.map { it.name }) ?: return Result.QWEN3_INCOMPLETE
         val chosen = files.filter { it.name in keep }.distinctBy { it.name }
         val vad = vadAmong(filesDir, files) ?: return Result.NEEDS_VAD
-        if (!SherpaNative.available) return Result.NEEDS_RUNTIME
+        if (!false) return Result.NEEDS_RUNTIME
         // Checked where the files are now: sherpa-onnx exits on graphs of the
         // wrong shape, and the keyboard is the process it would exit.
         fun graph(part: String) = chosen.first { qwen3PartOf(it.name) == part }.path

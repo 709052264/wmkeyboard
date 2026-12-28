@@ -64,28 +64,6 @@ private val TILES: List<FileCategory?> = listOf(
 private val FOLDER_SHORTCUTS = listOf(FileShortcut.DOCUMENTS, FileShortcut.PICTURES, FileShortcut.CAMERA, FileShortcut.MUSIC, FileShortcut.MOVIES)
 
 /**
- * Everything Places offers, in the order it draws them, so a hardware
- * keyboard's arrows walk the same order the eye does.
- */
-internal fun placeTargets(ui: FileManagerUi): List<FileAction> = buildList {
-    if (ui.access) {
-        ui.volumes.forEach { add(FileAction.OpenFolder(it.path)) }
-        TILES.forEach { add(if (it == null) FileAction.OpenShortcut(FileShortcut.DOWNLOADS) else FileAction.OpenCategory(it)) }
-    }
-    ui.pins.forEach { add(FileAction.OpenPin(it)) }
-    if (ui.access) ui.shortcuts.filter { it in FOLDER_SHORTCUTS }.forEach { add(FileAction.OpenShortcut(it)) }
-    if (ui.access) add(FileAction.OpenRecent)
-    ui.recentFolders.take(RECENT_SHOWN).forEach { add(FileAction.OpenPin(it)) }
-    ui.trees.forEach { add(FileAction.OpenTree(it)) }
-    add(FileAction.AddTree)
-    if (InternetPermission.granted) {
-        ui.remotes.forEach { add(FileAction.OpenRemote(it)) }
-        add(FileAction.AddRemote)
-    }
-    if (!ui.access && ui.canAskAccess) add(FileAction.AskPermission)
-}
-
-/**
  * Places, as the owner picked (1A): a card per storage volume with how
  * full it is, eight tiles for the kinds of file across the phone, pinned
  * folders as chips, the folders opened lately, and the folders added

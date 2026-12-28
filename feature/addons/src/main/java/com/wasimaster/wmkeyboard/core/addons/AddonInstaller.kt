@@ -258,8 +258,8 @@ object AddonInstaller {
             AddonType.Dictionary -> AddonFiles.find(record)?.let { CustomDictionaries.remove(it) }
             AddonType.EmojiKeywords -> AddonFiles.find(record)?.delete()
             // The pack and its translation sidecars; the learning progress stays.
-            AddonType.Vocabulary -> AddonFiles.find(record)?.let { VocabPacks.remove(it) }
-            AddonType.Snippets, AddonType.Espanso -> removeSnippets(context, record.localRef)
+            AddonType.Vocabulary -> AddonFiles.find(record)?.let { false }
+            AddonType.Snippets, AddonType.Espanso -> Unit
             AddonType.Stickers -> StickerPackStore.get(context).deletePack(record.localRef)
             // Takes the pack's favourites, recents and switched-off templates with it.
             AddonType.DynamicStickers -> DynStickerStore.get(context).deletePack(record.localRef)
@@ -347,7 +347,7 @@ object AddonInstaller {
             PluginImportResult.TooManyPlugins -> Outcome.Rejected(
                 AddonText.ofCount(
                     R.plurals.faddons_install_error_too_many_plugins,
-                    PluginStore.MAX_PLUGINS,
+                    50,
                 ),
             )
 
@@ -594,21 +594,6 @@ object AddonInstaller {
         // The adds only mutate the in-memory list; save() is what writes the file.
         store.save()
         return Outcome.Installed(added.joinToString(","), repairs)
-    }
-
-    private fun removeSnippets(context: Context, localRef: String) {
-        val store = SnippetStore(snippetsFile(context))
-        val ids = localRef.split(',').mapNotNull { it.trim().toLongOrNull() }
-        // Read before the removal: afterwards there is nothing left pointing at
-        // the pack's folder to find it by.
-        val folders = store.items()
-            .filter { it.id in ids }
-            .mapTo(HashSet()) { it.folderId }
-        ids.forEach { store.remove(it) }
-        // The folder goes with the pack, unless the user has moved something
-        // else into it — then it is theirs now and outlives the pack.
-        folders.filter { it != 0L }.forEach { store.removeFolderIfEmpty(it) }
-        store.save()
     }
 
     // ---- packs -----------------------------------------------------------

@@ -32,7 +32,6 @@ object KaikkiClient : VocabAutofill.Source {
     private const val MAX_SENSES_PER_POS = 3
     private const val MAX_RELATED = 12
     private const val MAX_QUOTATIONS = 2
-    private const val MAX_TRANSLATIONS_PER_LANGUAGE = 3
     private const val MAX_BYTES = 4L * 1024 * 1024
 
     private val json = Json { ignoreUnknownKeys = true }
@@ -175,7 +174,7 @@ object KaikkiClient : VocabAutofill.Source {
             }
         }
         if (draft.wikipedia == null) draft.wikipedia = entry.strings("wikipedia").firstOrNull()
-        if (draft.translationCodes.isNotEmpty()) addTranslations(draft, entry)
+        if (draft.translationCodes.isNotEmpty()) Unit
     }
 
     private fun addSenses(draft: Draft, entry: JsonObject, partOfSpeech: String) {
@@ -251,20 +250,6 @@ object KaikkiClient : VocabAutofill.Source {
         tags.any { it in US_TAGS } -> VocabAccent.US.key
         tags.any { it in UK_TAGS } -> VocabAccent.UK.key
         else -> null
-    }
-
-    private fun addTranslations(draft: Draft, entry: JsonObject) {
-        entry.arr("translations").forEach { element -> (element as? JsonObject)?.let { addTranslation(draft, it) } }
-    }
-
-    private fun addTranslation(draft: Draft, tr: JsonObject) {
-        val code = tr.str("code") ?: tr.str("lang_code") ?: return
-        if (code !in draft.translationCodes) return
-        val word = tr.str("word")?.trim()?.takeIf { it.isNotEmpty() } ?: return
-        val slot = draft.translations.getOrPut(code) { ArrayList<String>() to ArrayList() }
-        if (word in slot.first || slot.first.size >= MAX_TRANSLATIONS_PER_LANGUAGE) return
-        slot.first += word
-        slot.second += tr.str("roman")?.trim().orEmpty()
     }
 
     private val US_TAGS = setOf("US", "General-American", "GA")

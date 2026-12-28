@@ -101,69 +101,6 @@ object PluginTabMemory {
     }
 }
 
-/**
- * Hosts a plugin's widgets with the overlay layer over them: an open
- * dropdown, and any dialog [pluginId] asked for with `ui.dialog`.
- */
-@Composable
-fun PluginOverlayBox(pluginId: String?, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    val overlay = remember { PluginOverlay() }
-    val asking by PluginDialogs.current.collectAsState()
-    val dialog = asking?.takeIf { pluginId != null && it.pluginId == pluginId }
-    Box(modifier.onGloballyPositioned { overlay.origin = it.positionInRoot() }) {
-        CompositionLocalProvider(LocalPluginOverlay provides overlay, LocalPluginId provides pluginId) { content() }
-        overlay.menu?.let { menu -> MenuLayer(overlay, menu) }
-        if (dialog != null) DialogLayer(dialog)
-    }
-}
-
-/** A scrim that closes the menu on a tap, and the menu under (or over) its field. */
-@Composable
-private fun androidx.compose.foundation.layout.BoxScope.MenuLayer(overlay: PluginOverlay, menu: OverlayMenu) {
-    val style = LocalPluginPanelStyle.current
-    Box(
-        Modifier
-            .matchParentSize()
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { overlay.close() },
-    )
-    val visible = remember(menu) { MutableTransitionState(false).apply { targetState = true } }
-    Layout(
-        modifier = Modifier.matchParentSize(),
-        content = {
-            AnimatedVisibility(
-                visibleState = visible,
-                enter = fadeIn() + scaleIn(initialScale = 0.92f, transformOrigin = TransformOrigin(0.5f, 0f)),
-                exit = fadeOut() + scaleOut(targetScale = 0.92f),
-            ) {
-                Column(
-                    modifier = Modifier
-                        .shadow(8.dp, style.cardShape)
-                        .clip(style.cardShape)
-                        .background(style.menuFill)
-                        .then(style.cardBorder(Modifier, style.cardShape))
-                        .verticalScroll(rememberScrollState())
-                        .padding(vertical = 4.dp),
-                ) { menu.content() }
-            }
-        },
-    ) { measurables, constraints ->
-        val anchor = menu.anchor.translate(-overlay.origin)
-        val gap = 4.dp.roundToPx()
-        val below = (constraints.maxHeight - anchor.bottom.toInt() - gap).coerceAtLeast(0)
-        val above = (anchor.top.toInt() - gap).coerceAtLeast(0)
-        val downwards = below >= MIN_MENU_ROOM.roundToPx() || below >= above
-        val room = if (downwards) below else above
-        val width = anchor.width.toInt().coerceIn(0, constraints.maxWidth)
-        val placeable = measurables.firstOrNull()?.measure(Constraints(minWidth = width, maxWidth = width, maxHeight = room.coerceAtLeast(0)))
-        layout(constraints.maxWidth, constraints.maxHeight) {
-            placeable?.place(
-                anchor.left.toInt().coerceIn(0, (constraints.maxWidth - width).coerceAtLeast(0)),
-                if (downwards) anchor.bottom.toInt() + gap else anchor.top.toInt() - gap - placeable.height,
-            )
-        }
-    }
-}
-
 /** One option row of a dropdown menu: its words, and a check on the chosen one. */
 @Composable
 internal fun MenuOption(label: String, chosen: Boolean, onClick: () -> Unit) {
@@ -187,73 +124,7 @@ internal fun MenuOption(label: String, chosen: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** A plugin's dialog, centred over its panel the way Android draws an alert. */
-@Composable
-private fun androidx.compose.foundation.layout.BoxScope.DialogLayer(request: PluginDialogRequest) {
-    val style = LocalPluginPanelStyle.current
-    val visible = remember(request) { MutableTransitionState(false).apply { targetState = true } }
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .matchParentSize()
-            .background(Color.Black.copy(alpha = SCRIM_ALPHA))
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { request.answer(null) },
-    ) {
-        AnimatedVisibility(visibleState = visible, enter = fadeIn() + scaleIn(initialScale = 0.9f), exit = fadeOut()) {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier
-                    .padding(24.dp)
-                    .widthIn(max = 360.dp)
-                    .shadow(12.dp, DIALOG_SHAPE)
-                    .clip(DIALOG_SHAPE)
-                    .background(style.menuFill)
-                    // Taps inside the card are not taps on the scrim.
-                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
-                    .padding(start = 24.dp, end = 16.dp, top = 20.dp, bottom = 12.dp),
-            ) {
-                // Whose question it is, always: a plugin cannot pass for the keyboard.
-                Text(request.pluginName, color = style.secondaryText, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                if (request.title.isNotEmpty()) {
-                    Text(request.title, color = style.onSurface, fontSize = 20.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(end = 8.dp))
-                }
-                if (!request.text.isNullOrEmpty()) {
-                    Text(
-                        request.text,
-                        color = style.secondaryText,
-                        fontSize = 14.sp,
-                        modifier = Modifier.padding(end = 8.dp).heightIn(max = 240.dp).verticalScroll(rememberScrollState()),
-                    )
-                }
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    // The first button is the answer the plugin offers ("Delete",
-                    // then "Cancel"): drawn filled and rightmost, where Android
-                    // puts an alert's confirming button, and the rest before it.
-                    request.buttons.asReversed().forEach { label ->
-                        PluginButton(label, if (label == request.buttons.first()) ButtonKind.FILLED else ButtonKind.TEXT) {
-                            request.answer(label)
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-/** The fill a menu or dialog wears: the panel's surface made opaque, so the widgets under it don't show through. */
-private val PluginPanelStyle.menuFill: Color
-    get() = if (surface.alpha >= 1f) surface else lerp(menuBase, surface.copy(alpha = 1f), surface.alpha)
-
-private val PluginPanelStyle.menuBase: Color
-    get() = if (text.luminance() > LIGHT_TEXT) Color(0xFF202124) else Color(0xFFF8F9FA)
-
-private val MIN_MENU_ROOM = 160.dp
-private val DIALOG_SHAPE = androidx.compose.foundation.shape.RoundedCornerShape(28.dp)
 private const val SCRIM_ALPHA = 0.32f
-private const val LIGHT_TEXT = 0.5f
 
 /** A dialog a plugin asked for with `ui.dialog`, waiting for the user's answer. */
 class PluginDialogRequest(

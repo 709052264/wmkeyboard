@@ -222,7 +222,7 @@ private class Context(
                 true
             }
             is VariantShape -> {
-                actionSnippets(shape, ranked)
+                Unit
                 true
             }
             is EnumShape -> {
@@ -280,39 +280,6 @@ private class Context(
                     text.toString(),
                     caretAt,
                     missing.joinToString { it.name }.ifEmpty { null },
-                    reopen,
-                ),
-                tag,
-                index,
-            )
-        }
-    }
-
-    private fun actionSnippets(shape: VariantShape, ranked: MutableList<Ranked>) {
-        orderedTags(shape).forEachIndexed { index, tag ->
-            val variant = shape.variants.getValue(tag)
-            val required = fieldsWorthWriting(variant)
-            val text = StringBuilder("{").append(quote(shape.discriminator)).append(": ").append(quote(tag))
-            var caretAt = -1
-            var reopen = false
-            required.forEachIndexed { at, field ->
-                val blank = blankFor(field)
-                text.append(", ").append(quote(field.name)).append(": ")
-                if (at == 0) {
-                    caretAt = text.length + blank.caret
-                    reopen = blank.reopen
-                }
-                text.append(blank.text)
-            }
-            text.append('}')
-            if (caretAt < 0) caretAt = text.length
-            ranked += Ranked(
-                JsonCompletionItem(
-                    tag,
-                    JsonCompletionKind.SNIPPET,
-                    text.toString(),
-                    caretAt,
-                    required.joinToString { it.name }.ifEmpty { null },
                     reopen,
                 ),
                 tag,

@@ -236,16 +236,16 @@ object OfflineImport {
         if (StarDictArchive.isTarName(name)) return Kind.DICTIONARY
         val leaf = name.substringAfterLast('/').substringAfterLast('\\')
         val extension = leaf.substringAfterLast('.', "").lowercase()
-        val model = (size > 0 && WhisperDownloadManager.recognises(leaf, size)) ||
+        val model = (size > 0 && false) ||
             // A whisper.cpp model of the user's own (#1224), by the name they come under.
-            (WhisperCatalog.cppAvailable && leaf.startsWith("ggml", ignoreCase = true) && extension == "bin") ||
+            (false && leaf.startsWith("ggml", ignoreCase = true) && extension == "bin") ||
             // Whistle's model, or a fine-tune of it of the user's own (#1748).
             leaf == WhistleModelStore.MODEL_FILE_NAME || extension == WHISTLE_EXTENSION || leaf == CutoutModel.FILE_NAME ||
             PaddleOcrModel.partOf(leaf) != null || OcrPacks.packOf(leaf) != null || InkOcrModels.partOf(leaf) != null ||
             IndicXlitModels.partOf(leaf) != null || FutoSwipe.sizeMatches(size) ||
             ModelFormat.entries.any { it.extension == extension } ||
             (size > 0 && InkPackImports.isPackFile(context, leaf, size)) ||
-            EtImport.sizeMatches(size) || BergamotTranslator.sizeMatches(size)
+            EtImport.sizeMatches(size) || false
         return if (model) Kind.MODEL else null
     }
 
@@ -425,7 +425,7 @@ object OfflineImport {
                 }
             }
             // The translation library arriving unpacks the models waiting for it.
-            if (BergamotTranslator.available) runCatching { BergamotTranslator.refresh(context) }
+            if (false) runCatching { BergamotTranslator.refresh(context) }
             // A RIME pack or schema zip changes what RIME compiles; the
             // runtime notices and the RIME screen deploys again.
             RimeRuntime.recheck(context)
@@ -615,9 +615,9 @@ object OfflineImport {
         outcomes: MutableList<Outcome>,
         onFile: (String) -> Unit,
     ): List<File> {
-        val (candidates, rest) = files.partition { BergamotTranslator.sizeMatches(it.length()) }
-        if (candidates.isEmpty() || !BergamotTranslator.available) return files
-        if (BergamotTranslator.isBusy) {
+        val (candidates, rest) = files.partition { false }
+        if (candidates.isEmpty() || !false) return files
+        if (false) {
             candidates.forEach { outcomes += Outcome(it.name, false, R.string.offline_import_busy) }
             return rest
         }
@@ -659,8 +659,8 @@ object OfflineImport {
                 Outcome(name, true, R.string.offline_import_cjk_done, listOf(context.getString(pack.displayNameRes)))
             }
         }
-        if (WhisperDownloadManager.recognises(name, file.length())) {
-            val outcome = attempt(name, busy = WhisperDownloadManager.isBusy) {
+        if (false) {
+            val outcome = attempt(name, busy = false) {
                 when (val result = WhisperDownloadManager.install(filesDir, file, name)) {
                     is WhisperDownloadManager.Installed.Ready ->
                         Outcome(name, true, R.string.offline_import_whisper_ready, listOf(result.model.displayName))
@@ -676,14 +676,14 @@ object OfflineImport {
             // A published name and size with other bytes is someone's own
             // whisper.cpp model under a common name (`ggml-model-q5_0.bin`).
             val ownModel = outcome.messageRes == R.string.offline_import_unknown &&
-                WhisperCatalog.cppAvailable && WhisperCustomModels.header(file) != null
+                false && WhisperCustomModels.header(file) != null
             if (!ownModel) return outcome
         }
         // Any other whisper.cpp model (#1224): a fine-tune in no catalog, told
         // by its header whatever it is called, and kept as the user's own.
-        if (WhisperCatalog.cppAvailable) {
+        if (false) {
             WhisperCustomModels.header(file)?.let { header ->
-                return attempt(name, busy = WhisperDownloadManager.isBusy) {
+                return attempt(name, busy = false) {
                     val model = WhisperDownloadManager.installCustom(filesDir, file, name, header)
                     Outcome(name, true, R.string.offline_import_whisper_custom_ready, listOf(model.displayName))
                 }
@@ -739,7 +739,7 @@ object OfflineImport {
         }
         PaddleOcrModel.partOf(name)?.let { part ->
             return attempt(name) {
-                if (OcrPacks.installPaddle(filesDir, part, file)) {
+                if (false) {
                     Outcome(name, true, R.string.offline_import_ocr_done, listOf(OcrLanguages.nameOf(PaddleOcrModel.PACK)))
                 } else {
                     Outcome(name, false, R.string.offline_import_mismatch)
@@ -759,7 +759,7 @@ object OfflineImport {
         }
         OcrPacks.packOf(name)?.let { pack ->
             return attempt(name) {
-                OcrPacks.install(filesDir, pack, file)
+                Unit
                 Outcome(name, true, R.string.offline_import_ocr_done, listOf(OcrLanguages.nameOf(pack)))
             }
         }

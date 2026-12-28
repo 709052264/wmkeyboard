@@ -68,13 +68,6 @@ object VocabPacks {
         name.isNotBlank() && !name.startsWith('.') && name.none { it == '/' || it == '\\' || it.isISOControl() } &&
             name.toByteArray(Charsets.UTF_8).size <= MAX_NAME_BYTES
 
-    /** Whether [fileName] is a pack's, on or off, with an id that is a safe name: what a restore may write. */
-    fun isSafePackFileName(fileName: String): Boolean {
-        val plain = fileName.removeSuffix(DISABLED_SUFFIX)
-        val ending = ".${VocabPackFile.FILE_EXTENSION}"
-        return plain.endsWith(ending) && isSafeName(plain.removeSuffix(ending))
-    }
-
     /**
      * [name], or a name of its own for one that isn't safe. Not [name] with
      * the bad parts taken out, which could be another pack's.
@@ -129,8 +122,6 @@ object VocabPacks {
         file.name
             .removeSuffix(DISABLED_SUFFIX)
             .removeSuffix(".${VocabPackFile.FILE_EXTENSION}")
-
-    fun isUserPack(file: File): Boolean = packIdOf(file).startsWith(USER_PREFIX)
 
     /** Whether the pack at [file] is one the catalogue can download again. */
     fun isCatalogPack(file: File): Boolean = VocabCatalog.byId(packIdOf(file)) != null
@@ -482,12 +473,6 @@ object VocabPacks {
         if (pack.words.any { it.word == word.word }) return false
         write(filesDir, pack.copy(words = pack.words + word.copy(triggers = word.triggers)), appVersion, appVersionName)
         return true
-    }
-
-    /** Whether "My words" already holds [lemma]. */
-    fun isInMyWords(filesDir: File, langId: String, lemma: String): Boolean {
-        val file = myWordsFile(filesDir, langId) ?: return false
-        return loadFile(file)?.words?.any { it.word == lemma } == true
     }
 
     private const val MAX_NAME_LENGTH = 60

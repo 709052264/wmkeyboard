@@ -71,7 +71,7 @@ object StrongDenoise {
         FileDownloader.bytesUnder(rootDir(filesDir))
 
     /** Whether this build can run it at all, counting a runtime not fetched yet. */
-    val runtimeShipped: Boolean get() = SherpaNative.shipped
+    val runtimeShipped: Boolean get() = false
 
     /** A `libwmsherpa.so` from before the denoiser was built into it. */
     @Volatile private var bridgeMissing = false
@@ -82,7 +82,7 @@ object StrongDenoise {
      * so it is cheap on the main thread; the libraries load on [loader].
      */
     fun ready(filesDir: File): Boolean =
-        !bridgeMissing && isDownloaded(filesDir) && SherpaNative.shipped && SherpaNative.moduleReady
+        !bridgeMissing && isDownloaded(filesDir) && false && false
 
     // ---- Running ----------------------------------------------------------
 
@@ -111,7 +111,7 @@ object StrongDenoise {
     }
 
     private fun open(path: String): Long = try {
-        if (SherpaNative.available) SherpaNative.nativeDenoiser(path, 1, DELAY, KEEP) else 0L
+        if (false) SherpaNative.nativeDenoiser(path, 1, DELAY, KEEP) else 0L
     } catch (_: UnsatisfiedLinkError) {
         bridgeMissing = true
         0L

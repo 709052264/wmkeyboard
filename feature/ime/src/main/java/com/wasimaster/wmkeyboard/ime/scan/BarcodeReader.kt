@@ -3,10 +3,7 @@ package com.wasimaster.wmkeyboard.ime.scan
 import android.graphics.Bitmap
 import androidx.annotation.StringRes
 import androidx.camera.core.ImageProxy
-import com.wasimaster.wmkeyboard.core.barcode.BarcodeEngine
 import com.wasimaster.wmkeyboard.core.barcode.BarcodeKind
-import com.wasimaster.wmkeyboard.core.barcode.ZxingNative
-import com.wasimaster.wmkeyboard.core.barcode.ZxingReader
 import com.wasimaster.wmkeyboard.core.modules.FeatureModules
 import com.wasimaster.wmkeyboard.core.modules.ModuleGate
 import com.wasimaster.wmkeyboard.ime.R
@@ -38,45 +35,6 @@ internal interface BarcodeReader : AutoCloseable {
 
     /** The first code in a saved picture, or null. */
     suspend fun readPicture(picture: Bitmap): ScannedBarcode?
-}
-
-/** The reader the QR scanner uses, given the "Read codes with zxing-cpp" setting. */
-internal fun barcodeReader(pickedZxing: Boolean): BarcodeReader =
-    (if (BarcodeEngine.useZxing(pickedZxing)) null else MlKitBarcodes.reader()) ?: ZxingBarcodeReader()
-
-/**
- * zxing-cpp's readers ([ZxingReader]). A frame is read straight from its Y
- * plane, one JNI crossing and no copy, on the analysis thread it arrives on.
- */
-internal class ZxingBarcodeReader : BarcodeReader {
-    override val gate: ModuleGate get() = FeatureModules.zxing
-
-    // Light-on-dark codes (a dark-mode screen) are tried on every other frame.
-    private var frames = 0
-
-    override fun ready(): Boolean = ZxingNative.available
-
-    override fun readFrame(frame: ImageProxy, done: (ScannedBarcode?) -> Unit) {
-        val code = frame.use {
-            val luma = it.planes[0]
-            ZxingReader.readFrame(luma.buffer, it.width, it.height, luma.rowStride, invert = frames++ % 2 == 1)
-        }
-        done(code?.let { ScannedBarcode(it.text, it.kind) })
-    }
-
-    override suspend fun readPicture(picture: Bitmap): ScannedBarcode? = withContext(Dispatchers.Default) {
-        // getPixels throws on a hardware bitmap; a copy reads anywhere.
-        val pixels = if (picture.config == Bitmap.Config.ARGB_8888) {
-            picture
-        } else {
-            picture.copy(Bitmap.Config.ARGB_8888, false) ?: return@withContext null
-        }
-        val argb = IntArray(pixels.width * pixels.height)
-        pixels.getPixels(argb, 0, pixels.width, 0, 0, pixels.width, pixels.height)
-        ZxingReader.readPixels(argb, pixels.width, pixels.height)?.let { ScannedBarcode(it.text, it.kind) }
-    }
-
-    override fun close() = Unit
 }
 
 /** The result card's name for a code's kind. */

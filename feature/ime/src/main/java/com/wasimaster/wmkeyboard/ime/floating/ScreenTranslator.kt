@@ -76,7 +76,7 @@ internal class ScreenTranslator(
         val open = work.open.toList()
         if (open.isEmpty()) return work.outcome(null)
         // What a text too short to tell is taken to be in, for the engines on the phone.
-        val page = languagesOf(listOf(open.joinToString("\n") { texts[it] }.take(TranslateClient.MAX_CHARS))).first()
+        val page = languagesOf(listOf(open.joinToString("\n") { texts[it] }.take(2500))).first()
         if (settings.providerMode(ProviderTool.TRANSLATE) == ChainMode.PICK) {
             walk(work, TranslateProviders.rows(settings, engine, pick = ProviderPicks.of(ProviderTool.TRANSLATE)), page)
             return work.outcome(null)

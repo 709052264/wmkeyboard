@@ -77,7 +77,7 @@ object EventWeatherRules {
         allDay: Boolean,
         now: Long,
         zone: TimeZone = TimeZone.getDefault(),
-        forecastDays: Int = WeatherClient.FORECAST_DAYS,
+        forecastDays: Int = 16,
     ): Long? {
         val today = midnight(now, zone)
         val horizon = today + forecastDays * DAY_MS

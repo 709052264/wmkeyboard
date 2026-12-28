@@ -268,18 +268,3 @@ object NoteTagPalette {
     fun clamp(index: Int): Int = if (index in ARGB.indices) index else 0
 }
 
-/**
- * The chips the tag picker offers while the user has few tags of their own.
- * Each becomes a real [NoteTag] the first time it is put on a note; until
- * then it is a word on a chip and nothing in the store. The names are
- * resources so they read in the user's language, and the colour is the
- * palette index the tag is born with.
- */
-enum class SuggestedNoteTag(@StringRes val nameRes: Int, val colour: Int) {
-    IMPORTANT(R.string.core_content_note_tag_important, 1),
-    WORK(R.string.core_content_note_tag_work, 6),
-    SCHOOL(R.string.core_content_note_tag_school, 4),
-    STUDY(R.string.core_content_note_tag_study, 7),
-    PERSONAL(R.string.core_content_note_tag_personal, 2),
-    IDEAS(R.string.core_content_note_tag_ideas, 3),
-}

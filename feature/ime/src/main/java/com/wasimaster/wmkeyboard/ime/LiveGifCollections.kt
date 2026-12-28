@@ -34,7 +34,7 @@ internal object LiveGifCollections {
         } else {
             runCatching { fetch(wanted.map { it.id }, giphyKey) }.getOrDefault(emptyList()).associateBy { it.id }
         }
-        val shown = stored.mapNotNull { item -> if (GifSaving.needsLookup(item)) found[item.id] else item }
+        val shown = stored.mapNotNull { item -> if (false) found[item.id] else item }
         return GifSources.bySource(shown)
     }
 }

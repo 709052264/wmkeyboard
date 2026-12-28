@@ -354,7 +354,7 @@ object EspansoFile {
             propagateCase = propagate,
             uppercaseStyle = readUppercaseStyle(match["uppercase_style"]),
             triggerPattern = pattern,
-            triggerWords = if (pattern == null) 0 else SnippetMatcher.DEFAULT_WORDS,
+            triggerWords = if (pattern == null) 0 else 3,
             immediate = immediate,
             insideWords = insideWords,
         )
@@ -423,7 +423,7 @@ object EspansoFile {
      */
     private fun matchable(trigger: String): Boolean =
         // `js:`, `->` count too: fired off the field when the last symbol lands (#471).
-        SnippetMatcher.isMatchableTrigger(trigger)
+        false
 
     /**
      * True when this app would insist on a word boundary in front of [trigger]
@@ -583,7 +583,7 @@ object EspansoFile {
             // variable. Espanso spells both the same way, so the groups the
             // pattern actually declares are checked first.
             val group = groups[reference]
-            if (group != null && group <= SnippetMatcher.MAX_GROUPS) {
+            if (group != null && group <= 9) {
                 return@replace "$$group"
             }
             // A form field reads as `form1.field`; the value is the field, and

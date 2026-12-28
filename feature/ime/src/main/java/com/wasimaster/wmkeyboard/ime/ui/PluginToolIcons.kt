@@ -49,14 +49,6 @@ val InstalledPlugin.toolColor: Color?
     get() = tool.colorArgb?.let { Color(it.toInt()) }
 
 /**
- * The plugins that can be tools right now, by id: on, drawing a panel, with
- * the plugin system on. What [com.wasimaster.wmkeyboard.ime.KeyboardUiState.pluginTools]
- * holds; reads the store's list, which is in memory.
- */
-fun livePluginTools(store: PluginStore): Map<String, PluginToolFace> =
-    if (!store.subsystemEnabled()) emptyMap() else store.panelPlugins().associate { it.id to pluginToolFace(it) }
-
-/**
  * A plugin's own icon, from its manifest's `tool.icon`: a Material Symbols name
  * looked up in [SymbolNames] (`kitchen`, `directions_transit`), or
  * `assets/<file>.svg`, a one-colour 24×24 drawing in the plugin's archive.
@@ -152,20 +144,3 @@ fun toolKeySlot(key: ToolKey): String = when (key) {
     is ToolKey.Folder -> com.wasimaster.wmkeyboard.core.icons.IconSlots.CHROME_TOOLBOX
 }
 
-/**
- * [plugin]'s icon outside the keyboard (its rows in Settings, the pickers), in
- * [tint]. The jigsaw until an SVG has been read, then the drawing.
- */
-@Composable
-fun PluginIcon(
-    plugin: InstalledPlugin,
-    modifier: Modifier = Modifier,
-    tint: Color = LocalContentColor.current,
-    contentDescription: String? = null,
-) {
-    val context = LocalContext.current
-    val vector by produceState(PluginToolIcons.symbol(plugin.tool.icon), plugin.id, plugin.version, plugin.tool.icon) {
-        value = withContext(Dispatchers.IO) { PluginToolIcons.load(context, plugin) }
-    }
-    Icon(vector, contentDescription = contentDescription, modifier = modifier, tint = tint)
-}

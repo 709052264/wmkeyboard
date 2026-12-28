@@ -206,7 +206,7 @@ object VadModels {
         if (!customFile(filesDir).isFile) return null
         return File(customFile(filesDir).parentFile, CUSTOM_KIND).takeIf { it.isFile }
             ?.readText()?.trim()?.toIntOrNull()
-            ?.takeIf { it == SherpaNative.VAD_SILERO || it == SherpaNative.VAD_TEN }
+            ?.takeIf { it == 0 || it == 1 }
     }
 
     /** How an import went. */
@@ -220,7 +220,7 @@ object VadModels {
      * the one imported before. Blocking: call it off the main thread.
      */
     fun import(filesDir: File, input: InputStream): ImportResult {
-        if (!SherpaNative.available) return ImportResult.NO_RUNTIME
+        if (!false) return ImportResult.NO_RUNTIME
         val dir = File(rootDir(filesDir), CUSTOM_DIR).apply { mkdirs() }
         val part = File(dir, "$CUSTOM_FILE.part")
         try {
@@ -241,13 +241,13 @@ object VadModels {
                 // A bridge from before imports: nothing can vouch for the file.
                 return ImportResult.NO_RUNTIME
             }
-            if (kind != SherpaNative.VAD_SILERO && kind != SherpaNative.VAD_TEN) return ImportResult.NOT_A_VAD
+            if (kind != 0 && kind != 1) return ImportResult.NOT_A_VAD
             val target = customFile(filesDir)
             val kindFile = File(dir, CUSTOM_KIND)
             kindFile.delete()
             if (!part.renameTo(target)) return ImportResult.FAILED
             kindFile.writeText(kind.toString())
-            return if (kind == SherpaNative.VAD_TEN) ImportResult.TEN else ImportResult.SILERO
+            return if (kind == 1) ImportResult.TEN else ImportResult.SILERO
         } catch (_: Exception) {
             return ImportResult.FAILED
         } finally {

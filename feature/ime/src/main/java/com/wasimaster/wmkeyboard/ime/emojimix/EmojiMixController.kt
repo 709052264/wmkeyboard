@@ -100,36 +100,6 @@ class EmojiMixController(
 
     // ---- offers ----
 
-    /**
-     * Mixes for the emoji that end [text]: the last two together first, when
-     * there are two and they mix, then the last one's mixes with the others.
-     * Null when the text does not end in an emoji with a mix.
-     */
-    fun offerFor(text: String, inEmojiPanel: Boolean): StickerOffer? {
-        val m = mixer
-        if (!m.usable) return null
-        val tail = MixSeq.trailingEmoji(text, 2)
-        val last = tail.lastOrNull() ?: return null
-        if (!m.supports(last)) return null
-        val pair = tail.takeIf { it.size == 2 }?.let { m.mix(it[0], it[1]) }
-        val previewsAllowed = host.previewsAllowed()
-        val partners = if (m.canList) ordered(m.partners(last), last) else emptyList()
-        val all = (listOfNotNull(pair) + partners)
-            .distinctBy { it.id }
-            .filter { it.verified }
-            .filter { previewsAllowed || it.url.startsWith("file:") }
-            .take(OFFER_LIMIT)
-        if (all.isEmpty()) return null
-        // With a pair the trigger is both emoji, so sending takes both back out.
-        val trigger = if (pair != null && pair.verified) tail.joinToString("") else last
-        return StickerOffer(
-            trigger = trigger,
-            stickers = all.map { StickerOfferItem(it.asGifItem(), trigger.length) },
-            inEmojiPanel = inEmojiPanel,
-            mix = true,
-        )
-    }
-
     /** The emoji used lately first, when the settings ask for it; the source's order otherwise. */
     private fun ordered(mixes: List<EmojiMixer.Mix>, emoji: String): List<EmojiMixer.Mix> {
         val settings = host.state.settings.emoji.mix
@@ -143,13 +113,6 @@ class EmojiMixController(
             val other = MixSeq.canonicalOf(mix.left).takeIf { it != self } ?: MixSeq.canonicalOf(mix.right)
             rank[other] ?: Int.MAX_VALUE
         }
-    }
-
-    /** A mix offered on the strip or the panel's row was picked: fetch and send it. */
-    fun sendOffered(item: GifItem) {
-        val (left, right) = pairOf(item) ?: return
-        val mix = mixer.mix(left, right) ?: return
-        send(mix)
     }
 
     // ---- the panel ----
@@ -237,11 +200,6 @@ class EmojiMixController(
         host.publish { it.copy(emojiMix = it.emojiMix.copy(searched = found)) }
     }
 
-    /** The first of what the box found, for Enter. */
-    fun onSearchEnter() {
-        host.state.emojiMix.searched.firstOrNull()?.let(::onPickEmoji)
-    }
-
     /** An emoji picked in the panel's picker: it fills the slot the panel is on. */
     fun onPickEmoji(emoji: String) {
         host.haptic()
@@ -315,12 +273,6 @@ class EmojiMixController(
         val available = host.state.emojiMix.tabs.filter { it != RECENT_TAB }.toSet()
         val chosen = categories intersect available
         host.setShuffleCategories(slot, if (chosen.containsAll(available)) emptySet() else chosen)
-    }
-
-    /** A mix in the panel tapped: send it. */
-    fun onSendCell(cell: EmojiMixCell) {
-        val mix = mixer.mix(cell.left, cell.right) ?: EmojiMixer.Mix(cell.left, cell.right, cell.url, cell.verified, "")
-        send(mix)
     }
 
     fun onFavourite(cell: EmojiMixCell, starred: Boolean) {
@@ -456,14 +408,7 @@ class EmojiMixController(
         title = left + right,
     )
 
-    /** The two emoji an offered item is the mix of, from its title. */
-    private fun pairOf(item: GifItem): Pair<String, String>? {
-        val tail = MixSeq.trailingEmoji(item.title, 2)
-        return if (tail.size == 2) tail[0] to tail[1] else null
-    }
-
     private companion object {
-        const val OFFER_LIMIT = 40
         const val SHUFFLE_TRIES = 8
 
         /** The picker's tab for emoji the catalog has no category for. */

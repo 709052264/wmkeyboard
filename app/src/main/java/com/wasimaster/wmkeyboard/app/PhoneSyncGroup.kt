@@ -53,7 +53,7 @@ internal fun PhonesOverKdeConnectGroup(repository: SettingsRepository, settings:
     // is down the stored list is the answer, and does not change under us.
     val pairedIds = hub.paired.map { it.id }
     val phones = remember(pairedIds, kdeOn) {
-        KdeConnectHub.attach(context)
+        Unit
         KdeConnectHub.pairedDevices().filter { it.type == KdeDeviceType.PHONE || it.type == KdeDeviceType.TABLET }
     }
     val inReach = hub.connected.mapTo(HashSet()) { it.id }

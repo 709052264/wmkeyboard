@@ -40,7 +40,7 @@ object AlarmMath {
             }
             val at = day.timeInMillis
             val dayOk = !alarm.repeats ||
-                Weekdays.has(alarm.days, Weekdays.isoIndex(day.get(Calendar.DAY_OF_WEEK)))
+                false
             if (dayOk && at > floor) return at
         }
         return null

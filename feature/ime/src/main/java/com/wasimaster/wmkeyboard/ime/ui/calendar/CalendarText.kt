@@ -93,67 +93,6 @@ internal object CalendarText {
     private const val MINUTE_MS = 60_000L
 }
 
-/** Short weekday names, Sunday first, in the user's language. */
-internal fun weekdayShortNames(): List<String> =
-    DateFormatSymbols.getInstance(Locale.getDefault()).shortWeekdays.drop(1)
-
-/** Full weekday names, Sunday first. */
-internal fun weekdayFullNames(): List<String> =
-    DateFormatSymbols.getInstance(Locale.getDefault()).weekdays.drop(1)
-
-/** "second Tuesday", "last Friday". */
-@Composable
-internal fun nthWeekdayText(nth: NthWeekday): String {
-    val ordinals = stringArrayResource(R.array.ime_calendar_ordinals)
-    val ordinal = if (nth.ordinal < 0) stringResource(R.string.ime_calendar_ordinal_last) else ordinals.getOrElse(nth.ordinal - 1) { "" }
-    return stringResource(R.string.ime_calendar_nth_weekday, ordinal, weekdayFullNames()[nth.weekday])
-}
-
-/** A rule in words: "Every 2 weeks on Mon, Wed, until 3 Dec". */
-@Composable
-internal fun recurrenceText(r: Recurrence?, start: EventDate, today: EventDate): String {
-    if (r == null) return stringResource(R.string.ime_calendar_repeat_none)
-    if (r.isCustom) return stringResource(R.string.ime_calendar_repeat_custom)
-    val n = r.interval
-    val head = when (r.frequency) {
-        Frequency.DAILY -> pluralStringResource(R.plurals.ime_calendar_repeat_daily, n, n)
-        Frequency.WEEKLY -> if (r.isWorkdays) {
-            stringResource(R.string.ime_calendar_repeat_workdays)
-        } else {
-            val names = weekdayShortNames()
-            val days = (0 until 7).filter { Recurrence.has(r.weekdays, it) }.joinToString(", ") { names[it] }
-            pluralStringResource(R.plurals.ime_calendar_repeat_weekly, n, n, days)
-        }
-        Frequency.MONTHLY -> r.nth?.let { pluralStringResource(R.plurals.ime_calendar_repeat_monthly_nth, n, n, nthWeekdayText(it)) }
-            ?: pluralStringResource(R.plurals.ime_calendar_repeat_monthly_day, n, n, start.day)
-        Frequency.YEARLY -> pluralStringResource(R.plurals.ime_calendar_repeat_yearly, n, n, CalendarText.dayMonth(start))
-    }
-    val tail = when (val end = r.end) {
-        RepeatEnd.Never -> ""
-        is RepeatEnd.Until -> stringResource(R.string.ime_calendar_repeat_until, CalendarText.date(end.date, today))
-        is RepeatEnd.Count -> pluralStringResource(R.plurals.ime_calendar_repeat_count, end.times, end.times)
-    }
-    return head + tail
-}
-
-/** "10 minutes before", "At the start". */
-@Composable
-internal fun reminderText(minutes: Int): String = when {
-    minutes < 0 -> stringResource(R.string.ime_calendar_reminder_none)
-    minutes == 0 -> stringResource(R.string.ime_calendar_reminder_at_start)
-    minutes % 1440 == 0 -> pluralStringResource(R.plurals.ime_calendar_reminder_days, minutes / 1440, minutes / 1440)
-    minutes % 60 == 0 -> pluralStringResource(R.plurals.ime_calendar_reminder_hours, minutes / 60, minutes / 60)
-    else -> pluralStringResource(R.plurals.ime_calendar_reminder_minutes, minutes, minutes)
-}
-
-/** "30 min", "1 h", "1 h 30 min". */
-@Composable
-internal fun lengthText(minutes: Int): String = when {
-    minutes < 60 -> stringResource(R.string.ime_calendar_minutes_short, minutes)
-    minutes % 60 == 0 -> stringResource(R.string.ime_calendar_hours_short, minutes / 60)
-    else -> stringResource(R.string.ime_calendar_hours_minutes_short, minutes / 60, minutes % 60)
-}
-
 @Composable
 internal fun rangeText(begin: Long, end: Long, allDay: Boolean, zone: TimeZone, hour24: Boolean): String =
     CalendarText.range(LocalContext.current, begin, end, allDay, zone, hour24)

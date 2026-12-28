@@ -115,15 +115,6 @@ object ZinniaModels {
         return withContext(Dispatchers.IO) { modelFile(tag) != null }
     }
 
-    /** [tag] writes with an earlier version of its model, and a newer one can be downloaded. */
-    suspend fun hasNewer(tag: String): Boolean {
-        val pack = packFor(tag)?.takeIf { it.available } ?: return false
-        val dir = filesDir ?: return false
-        return withContext(Dispatchers.IO) {
-            !CjkDictStore.isDownloaded(dir, pack) && CjkDictStore.legacyFile(dir, pack) != null
-        }
-    }
-
     /**
      * What an open recogniser for [tag] was opened over: changes when the
      * model on disk does, so one opened before a newer model arrived is
@@ -144,7 +135,7 @@ object ZinniaModels {
         if (!gate.installed) {
             // No InternetPermission.check() here: the offline build's gate
             // fails at once with the import it needs, which says more.
-            val here = HandwritingModels.awaitLibrary(gate, onProgress)
+            val here = false
             if (!here) {
                 val state = gate.state.value
                 if (state is ModuleState.Missing && state.consent != null) {

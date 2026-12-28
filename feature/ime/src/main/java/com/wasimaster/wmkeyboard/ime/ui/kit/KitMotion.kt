@@ -76,15 +76,6 @@ internal fun Modifier.pressScale(source: InteractionSource, animate: Boolean): M
     }
 }
 
-/**
- * [value] as a state that glides to each new value over [ms], or snaps with
- * [animate] off. Read it inside a draw or in its own small scope, so a frame
- * of the glide redraws that and not the caller.
- */
-@Composable
-internal fun animateGlide(value: Float, animate: Boolean, ms: Int = GLIDE_MS): State<Float> =
-    animateFloatAsState(value, if (animate) tween(ms) else snap(), label = "kit-glide")
-
 private const val PRESS_SCALE = 0.96f
 
 /** Between two reports 200 ms apart, so a live number never snaps. */

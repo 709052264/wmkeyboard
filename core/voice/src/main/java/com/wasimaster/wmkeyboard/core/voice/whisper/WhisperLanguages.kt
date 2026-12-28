@@ -88,9 +88,6 @@ object WhisperLanguages {
     fun codeForLanguage(languageId: String): String? =
         (OVERRIDES[languageId] ?: languageId).takeIf { it in tokens }
 
-    /** The keyboard language id a Whisper code corresponds to, when this build has one. */
-    fun languageIdFor(code: String): String? = toLanguageId[code]
-
     /**
      * A human label for a Whisper code — the keyboard's own English name where the
      * language exists here (so "Bangla" matches the Languages screen rather than

@@ -65,6 +65,6 @@ class PronunciationPlayer(context: Context, private val speaker: VocabSpeaker) {
             val store = PronunciationStore.open(appContext, options.keep)
             store.local(recording) ?: if (options.online) runCatching { store.fetch(recording) }.getOrNull() else null
         }
-        speaker.speak(word, file?.path, rate, pitch, locale, onDone)
+        Unit
     }
 }

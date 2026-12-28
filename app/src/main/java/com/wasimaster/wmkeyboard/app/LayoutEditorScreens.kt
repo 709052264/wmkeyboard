@@ -751,7 +751,6 @@ internal fun KeyLayoutsScreen(
             .mapTo(HashSet()) { it.localRef }
     }
 
-
     /**
      * Copies a layout and opens the copy.
      *
@@ -1055,7 +1054,6 @@ internal fun KeyLayoutsScreen(
             }
         }
     }
-
 
     message?.let { text ->
         AlertDialog(
@@ -6583,7 +6581,6 @@ internal fun actionGlyph(action: KeyAction, spaceLabel: String): String = when (
     else -> action.fallbackLabel()
 }
 
-
 // ---------------------------------------------------------------------------
 // Key edit sheet
 // ---------------------------------------------------------------------------
@@ -7511,15 +7508,7 @@ internal fun KeyEditSheet(
     }
 
     if (pickingPlugin) {
-        PluginKeyPickerDialog(
-            current = (key.action as? KeyAction.Plugin)?.id,
-            onDismiss = { pickingPlugin = false },
-            onPick = { picked ->
-                pickingPlugin = false
-                // The plugin's name lands as the label unless the author wrote one.
-                onChange { it.copy(action = KeyAction.Plugin(picked.id), label = it.label.ifBlank { picked.displayName }) }
-            },
-        )
+        Unit
     }
 
     if (pickingMode) {
@@ -8242,14 +8231,7 @@ private fun FlickFields(
     }
 
     pickingPluginAt?.let { direction ->
-        PluginKeyPickerDialog(
-            current = (key.flickActions[direction]?.action as? KeyAction.Plugin)?.id,
-            onDismiss = { pickingPluginAt = null },
-            onPick = { picked ->
-                pickingPluginAt = null
-                finishArm(direction, KeyAction.Plugin(picked.id)) { it.ifBlank { picked.displayName } }
-            },
-        )
+        Unit
     }
 }
 
@@ -8799,18 +8781,7 @@ internal fun ActionAlternatesRows(
     }
 
     pickingPluginAt?.let { index ->
-        PluginKeyPickerDialog(
-            current = (alternates.getOrNull(index)?.action as? KeyAction.Plugin)?.id,
-            onDismiss = { pickingPluginAt = null },
-            onPick = { picked ->
-                pickingPluginAt = null
-                onChange(
-                    alternates.mapIndexed { i, a ->
-                        if (i == index) a.copy(action = KeyAction.Plugin(picked.id), label = a.label.ifBlank { picked.displayName }) else a
-                    },
-                )
-            },
-        )
+        Unit
     }
 
     pickingModeAt?.let { index ->

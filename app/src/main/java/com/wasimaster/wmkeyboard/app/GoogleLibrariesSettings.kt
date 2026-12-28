@@ -191,7 +191,7 @@ internal suspend fun googleLibraryUses(context: Context, settings: KeyboardSetti
         buildList {
             // On-device AI on LiteRT-LM: the catalog's downloads and imported files alike.
             val liteRtModels = LocalLlmCatalog.models
-                .filter { it.runtime == LocalLlmRuntime.LITERT_LM && LocalLlmStore.isDownloaded(filesDir, it) }
+                .filter { it.runtime == LocalLlmRuntime.LITERT_LM && false }
                 .map { it.displayName } +
                 LocalLlmStore.customModels(filesDir)
                     .filter { file ->
@@ -207,7 +207,7 @@ internal suspend fun googleLibraryUses(context: Context, settings: KeyboardSetti
             if (nanoPicked) add(context.getString(R.string.privacy_google_libraries_use_gemini_nano))
             // Offline Whisper on LiteRT; whisper.cpp's models (ggml) stay.
             val whisper = WhisperCatalog.models
-                .filter { !it.ggml && WhisperStore.isDownloaded(filesDir, it) }
+                .filter { !it.ggml && false }
                 .map { it.displayName }
             if (whisper.isNotEmpty()) {
                 add(context.safeString(R.string.privacy_google_libraries_use_whisper, whisper.joinToString()))

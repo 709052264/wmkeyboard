@@ -111,96 +111,6 @@ import com.wasimaster.wmkeyboard.ime.ui.kit.pressScale
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-/**
- * The Clock tool: world clocks, alarms, timers, a stopwatch, a meeting
- * planner, date maths and a history, in seven tabs.
- *
- * Everything that ticks reads [rememberNowState] rather than the controller,
- * so a running stopwatch redraws its own digits and nothing else. The tab row
- * is the header, its selected fill sliding from chip to chip as the tabs
- * change; the tab last open is the one the panel opens on next time. Each
- * tab lays out in the language the other revamped panels share: hero digits
- * or a hero ring, tinted cards and stat tiles, and one bar of actions along
- * the bottom.
- */
-@Composable
-internal fun ClockPanel(
-    state: KeyboardUiState,
-    callbacks: ClockCallbacks,
-    onClose: () -> Unit,
-) {
-    val ui by callbacks.state.collectAsState()
-    val act = callbacks.onAction
-    val typing = state.clockText
-    val tabs = ClockTab.entries
-
-    PanelFocusTarget(
-        panel = PanelMode.CLOCK,
-        region = FocusRegion.CHIPS,
-        count = tabs.size,
-        columns = tabs.size,
-    ) { index -> tabs.getOrNull(index)?.let { act(ClockAction.Tab(it)) } }
-
-    FullBleedTool(
-        state = state,
-        title = "",
-        onClose = onClose,
-        extraHeight = 36.dp,
-        compact = typing != null,
-        compactHeight = 150.dp,
-        headerActions = {
-            if (typing != null) {
-                TypingHeader(typing, act)
-            } else {
-                TabsHeader(state, ui, act)
-            }
-        },
-    ) {
-        Box(
-            Modifier
-                .fillMaxSize()
-                // A sideways swipe steps through the tabs, not while the keys type into one.
-                .swipeTabs(ui.tab.ordinal, tabs.size, enabled = typing == null) { act(ClockAction.Tab(tabs[it])) },
-        ) {
-            val reduce = state.settings.reduceMotion
-            AnimatedContent(
-                targetState = ui.tab,
-                transitionSpec = {
-                    if (reduce) {
-                        fadeIn(tween(0)) togetherWith fadeOut(tween(0))
-                    } else {
-                        val dir = if (targetState.ordinal > initialState.ordinal) 1 else -1
-                        (slideInHorizontally(tween(TAB_MS)) { it / 6 * dir } + fadeIn(tween(TAB_MS))) togetherWith
-                            (slideOutHorizontally(tween(TAB_MS)) { -it / 6 * dir } + fadeOut(tween(TAB_MS / 2)))
-                    }
-                },
-                label = "clockTab",
-                modifier = Modifier.fillMaxSize(),
-            ) { tab ->
-                when (tab) {
-                    ClockTab.CLOCKS -> ClocksTab(state, ui, act)
-                    ClockTab.ALARMS -> AlarmsTab(state, ui, act)
-                    ClockTab.TIMERS -> TimersTab(state, ui, act)
-                    ClockTab.STOPWATCH -> StopwatchTab(state, ui, act)
-                    ClockTab.PLANNER -> PlannerTab(state, ui, act)
-                    ClockTab.DATES -> DatesTab(state, ui, act)
-                    ClockTab.HISTORY -> HistoryTab(state, ui, act)
-                }
-            }
-            val undo = ui.undo
-            PanelUndoBar(
-                text = undo?.let { undoText(it) }.orEmpty(),
-                visible = undo != null,
-                key = undo,
-                reduceMotion = reduce,
-                onUndo = { act(ClockAction.Undo) },
-                onDismiss = { act(ClockAction.UndoDismiss) },
-                modifier = Modifier.align(Alignment.BottomCenter),
-            )
-        }
-    }
-}
-
 @Composable
 private fun undoText(undo: ClockUndo): String = when (undo) {
     is ClockUndo.AlarmRemoved -> stringResource(R.string.ime_clock_undo_alarm)
@@ -462,39 +372,6 @@ internal fun rememberNow(periodMs: Long = 1000L): Long = rememberNowState(period
 internal fun digits(size: TextUnit, weight: FontWeight = FontWeight.Light): TextStyle =
     TextStyle(fontSize = size, fontWeight = weight, fontFeatureSettings = "tnum")
 
-/** A rounded card in the theme's chip colour, glass where the theme is glass. */
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-internal fun ClockCard(
-    modifier: Modifier = Modifier,
-    highlighted: Boolean = false,
-    focused: Boolean = false,
-    padding: PaddingValues = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-    onLongClick: (() -> Unit)? = null,
-    onClick: (() -> Unit)? = null,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    val kb = LocalKbTheme.current
-    val shape = kb.cardShape()
-    Column(
-        modifier = modifier
-            .clip(shape)
-            .frostGlass(kb, shape, FrostSurface.CARDS)
-            .background(if (highlighted) kb.accent.copy(alpha = 0.16f) else kb.chip.copy(alpha = kb.chip.alpha * 0.75f))
-            .chipBorder(kb, shape)
-            .focusRing(focused, shape)
-            .then(
-                if (onClick != null || onLongClick != null) {
-                    Modifier.combinedClickable(onClick = onClick ?: {}, onLongClick = onLongClick)
-                } else {
-                    Modifier
-                },
-            )
-            .padding(padding),
-        content = content,
-    )
-}
-
 /** A pill button. [primary] fills it with the accent. */
 @Composable
 internal fun PillButton(
@@ -576,23 +453,6 @@ internal fun RoundButton(
         }
     }
 }
-
-/**
- * A tool's request for a permission or grant as a [Banner] with a "Don't ask
- * again" under its action (#1718). Once that is pressed the bar [id] (one of
- * [PermissionBars]' ids) stays away, here and everywhere else it would show,
- * until Settings > Tools brings the bars back.
- */
-@Composable
-internal fun PermissionBanner(id: String, text: String, action: String, onAction: () -> Unit) {
-    val context = LocalContext.current
-    if (id in PermissionBars.quiet(context)) return
-    Banner(text, action, onNeverAsk = { PermissionBars.silence(context, id) }, onAction = onAction)
-}
-
-/** Whether the permission bar [id] was told not to ask again (#1718). */
-@Composable
-internal fun permissionBarQuiet(id: String): Boolean = id in PermissionBars.quiet(LocalContext.current)
 
 /**
  * A one-line notice with an action, for the grants an alarm wants. With
@@ -685,37 +545,6 @@ internal fun SectionLabel(text: String, modifier: Modifier = Modifier) {
         modifier = modifier.padding(start = 4.dp, top = 6.dp, bottom = 2.dp),
     )
 }
-
-/** A two-way switch drawn in the theme's colours. */
-@Composable
-internal fun ClockSwitch(on: Boolean, description: String, onChange: (Boolean) -> Unit) {
-    val kb = LocalKbTheme.current
-    // The selected-chip pair when on and the plain chip pair when off, so the
-    // switch reads in the theme's own colours (and its glass and outline).
-    val knob = if (on) kb.chipActiveText else kb.chipText
-    val knobOffset by animateDpAsState(
-        targetValue = if (on) 18.dp else 2.dp,
-        animationSpec = if (kb.reduceMotion) tween(0) else tween(SWITCH_MS),
-        label = "switch",
-    )
-    Box(
-        modifier = Modifier
-            .size(width = 40.dp, height = 24.dp)
-            .clockChip(selected = on, shape = CircleShape)
-            .toggleable(value = on, role = Role.Switch, onValueChange = onChange)
-            .semantics { contentDescription = description },
-    ) {
-        Box(
-            Modifier
-                .padding(start = knobOffset, top = 2.dp)
-                .size(20.dp)
-                .clip(CircleShape)
-                .background(knob),
-        )
-    }
-}
-
-private const val SWITCH_MS = 160
 
 /**
  * How every chip-like surface in the panel dresses: the theme's chip shape

@@ -148,9 +148,6 @@ object VoiceVad {
     /** The grace setting's range, in ms (#1320). */
     val GRACE_RANGE_MS = 0..3_000
 
-    /** How many times the pause a speaker conservative Smart Turn hears as unfinished waits (#1319). */
-    const val UNFINISHED_PAUSE_FACTOR = 2
-
     /** [inner] ending itself by [end]; for an engine with no ear of its own (Asr4All). */
     fun endpointed(inner: VoiceStream, end: PhraseEnd?): VoiceStream = if (end == null) inner else Endpointed(inner, end)
 

@@ -53,8 +53,6 @@ object SendInstances {
         SendInstance("https://dropnito.online", maxBytes = 150 * MIB, maxDays = 7, maxDownloads = 100, country = "CZ"),
     )
 
-    fun catalogued(url: String): SendInstance? = normaliseBase(url)?.let { b -> catalogue.firstOrNull { it.url == b } }
-
     /**
      * What the user typed as an instance, made into a base URL: `send.vis.ee`,
      * `https://send.vis.ee/`, `send.vis.ee/download/abc/#k` all become

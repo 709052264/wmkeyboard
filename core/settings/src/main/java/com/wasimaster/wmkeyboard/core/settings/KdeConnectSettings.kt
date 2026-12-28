@@ -100,8 +100,6 @@ data class KdeConnectSettings(
     val hosts: Set<String> = emptySet(),
 ) {
     companion object {
-        val PAD_SPEED_RANGE = 0.3f..3f
         const val MAX_HOSTS = 12
-        const val MAX_CLEAR_SECRETS_MINUTES = 30
     }
 }

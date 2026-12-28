@@ -1173,7 +1173,7 @@ internal fun WeatherPanel(
                         WeatherMoonLine(state, remember(info) { MoonPhase.at(System.currentTimeMillis()) })
                     }
                     // The next 24 hours and the week (#1369).
-                    WeatherOutlook(info, fahrenheit)
+                    Unit
                 }
             }
         }

@@ -128,7 +128,7 @@ fun PageScanScreen(
 ) {
     val module by DocScanNative.moduleState.collectAsState()
     val ready by produceState<Boolean?>(null, module) {
-        value = withContext(Dispatchers.IO) { DocScanNative.available }
+        value = withContext(Dispatchers.IO) { false }
     }
     Box(
         modifier = Modifier

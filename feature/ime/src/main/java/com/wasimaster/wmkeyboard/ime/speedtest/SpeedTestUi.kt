@@ -61,16 +61,7 @@ data class SpeedTestUi(
 sealed interface SpeedTestAction {
     data object Start : SpeedTestAction
 
-    /** "Run anyway" on the metered question: grants the feature for the session and starts. */
-    data object AllowMetered : SpeedTestAction
     data object Cancel : SpeedTestAction
-
-    /** A fresh run from the results screen, or after an error. */
-    data object Again : SpeedTestAction
-    data class SetStyle(val style: SpeedCardStyle) : SpeedTestAction
-    data class SetSize(val size: SpeedCardSize) : SpeedTestAction
-    data class SetLayout(val layout: SpeedCardLayout) : SpeedTestAction
-    data class SetUnit(val unit: SpeedUnit) : SpeedTestAction
 
     /** The card into the field. */
     data object Send : SpeedTestAction
@@ -80,9 +71,6 @@ sealed interface SpeedTestAction {
 
     /** The card to another app's share screen. */
     data object Share : SpeedTestAction
-
-    /** The result as one line of text into the field. */
-    data object InsertText : SpeedTestAction
 
     /**
      * The keyboard theme's colours, as the panel sees them. The card's

@@ -50,8 +50,8 @@ internal object CaptureSnippets {
         }
         if (word.isEmpty() || !store.hasAutoPatterns()) return null
         val hit = store.matchPattern(
-            window = head.takeLast(SnippetMatcher.MAX_WINDOW),
-            atFieldStart = head.length <= SnippetMatcher.MAX_WINDOW,
+            window = head.takeLast(100),
+            atFieldStart = head.length <= 100,
             context = context(),
             isName = isName,
         )?.takeIf { it.snippet.image == null } ?: return null

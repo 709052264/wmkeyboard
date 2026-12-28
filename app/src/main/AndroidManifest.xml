@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.VIBRATE" tools:node="remove" />
     <!-- Nothing the keyboard needs to type, predict, autocorrect or learn:
          all of that runs on the device. Used only by features the user
          starts or sets up:
@@ -21,46 +21,42 @@
          - the check-for-updates button.
          Nothing breaks without it (#292): build with -Pwmkb.noInternet=true,
          which also strips the copy ML Kit's manifest brings in. -->
-    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
     <!-- Read by the model downloaders to ask "is this connection metered?"
          before pulling hundreds of megabytes. Declared here rather than
          inherited from a dependency: most builds pick it up transitively
          from ML Kit, but F-Droid's ships without those libraries, so without
          this line ConnectivityManager.isActiveNetworkMetered throws a
          SecurityException there. -->
-    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
     <!-- KDE Connect (issue #285) finds computers by broadcast and mDNS, and
          most phones silently drop both for an app that does not hold a
          multicast lock. Both are normal permissions, granted at install, and
          neither is touched until the user switches the tool on: the lock is
          taken only while its engine is running. -->
-    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
-    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" tools:node="remove" />
     <!-- The Remote tool (#1576) sends infrared through ConsumerIrManager on
          phones that have an emitter. A normal permission, granted at install;
          nothing is sent until a remote's button is pressed. Its network
          remotes use the multicast lock above for SSDP and mDNS discovery. -->
-    <uses-permission android:name="android.permission.TRANSMIT_IR" />
+    <uses-permission android:name="android.permission.TRANSMIT_IR" tools:node="remove" />
     <!-- Sync with the copy in a private space or work profile (#1017) goes
          over 127.0.0.1, which Android 17 closes between profiles for every
          app. Declared so that the user can open it again with
          `adb shell pm grant`: no app can be granted this otherwise, and
          nothing ever asks for it. Without it, before Android 17, the link
          works as it is. -->
-    <uses-permission
-        android:name="android.permission.INTERACT_ACROSS_USERS"
-        tools:ignore="ProtectedPermissions" />
+    <uses-permission android:name="android.permission.INTERACT_ACROSS_USERS" tools:node="remove" />
     <!-- The app launcher's "Android freeform windows" row writes
          enable_freeform_support and force_resizable_activities, the developer
          options behind floating windows on most phones. Declared so the user
          can grant it with one `adb shell pm grant` (or Shizuku grants it);
          nothing asks for it otherwise, and it is used for those two settings
          only. -->
-    <uses-permission
-        android:name="android.permission.WRITE_SECURE_SETTINGS"
-        tools:ignore="ProtectedPermissions" />
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:node="remove" />
     <!-- Only used by the optional camera tool (photo into the chat). -->
-    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.CAMERA" tools:node="remove" />
     <!-- Only used by the optional voice input tool; audio goes to the
          device's speech recognizer while dictating, never stored. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
@@ -70,13 +66,11 @@
          Android 12 setCommunicationDevice needs nothing (FUTO's keyboard
          does the same without it), so it is not declared there. A normal
          permission, granted at install. -->
-    <uses-permission
-        android:name="android.permission.MODIFY_AUDIO_SETTINGS"
-        android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" tools:node="remove" />
     <!-- Used by the optional contact-name and contact-email suggestions, and
          by the calendar tool's guest suggestions; read into memory, never
          stored. -->
-    <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <uses-permission android:name="android.permission.READ_CONTACTS" tools:node="remove" />
 
     <!-- Only used by the optional location tool (#350), and by "Use my
          location" for the weather and compass tools: one reading when the
@@ -85,8 +79,8 @@
          precise-or-approximate choice; either works. A build made with
          -Pwmkb.noLocation=true strips both (src/nolocation), and the tool
          then keeps its saved places only. -->
-    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
-    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" tools:node="remove" />
 
     <!-- The Send files tool's direct link (#729): a Wi-Fi Direct group or a
          local-only hotspot one phone opens for the other to join. From Android
@@ -94,12 +88,9 @@
          before it the same calls sit behind the location permission above.
          The two normal permissions let the app open the group and ask for the
          per-app network it joins. -->
-    <uses-permission
-        android:name="android.permission.NEARBY_WIFI_DEVICES"
-        android:usesPermissionFlags="neverForLocation"
-        tools:targetApi="s" />
-    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
-    <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.NEARBY_WIFI_DEVICES" tools:node="remove" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" tools:node="remove" />
+    <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" tools:node="remove" />
 
     <!-- The floating button's phone controls (#1326). CHANGE_WIFI_STATE above
          also lets its Wi-Fi action switch Wi-Fi itself, which Android allows
@@ -111,46 +102,34 @@
          puts the keyboard on Android's Do Not Disturb access list, which the
          ringer action needs to set silent; the access itself is a switch the
          user turns on there. -->
-    <uses-permission
-        android:name="android.permission.BLUETOOTH"
-        android:maxSdkVersion="30" />
-    <uses-permission
-        android:name="android.permission.BLUETOOTH_ADMIN"
-        android:maxSdkVersion="30" />
-    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
+    <uses-permission android:name="android.permission.BLUETOOTH" tools:node="remove" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" tools:node="remove" />
 
     <!-- Used by the optional calendar tool to list the day's events while it
          is open, and by the AI's calendar tool (#698) when the user allows it. -->
-    <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <uses-permission android:name="android.permission.READ_CALENDAR" tools:node="remove" />
 
     <!-- Used by the calendar tool's Save, Edit and Delete, asked for on the
          first save, and by the AI's "add it directly" for calendar events
          (#698). Every write is one the user made or approved. -->
-    <uses-permission android:name="android.permission.WRITE_CALENDAR" />
+    <uses-permission android:name="android.permission.WRITE_CALENDAR" tools:node="remove" />
 
     <!-- Only used by the optional "Add words to the system dictionary" setting.
          Since API 23 the provider grants the active IME access without a
          grantable permission, so this is a no-op on modern devices; declared
          for the older behaviour and documentation. Off by default. -->
-    <uses-permission
-        android:name="android.permission.READ_USER_DICTIONARY"
-        tools:ignore="ProtectedPermissions" />
-    <uses-permission
-        android:name="android.permission.WRITE_USER_DICTIONARY"
-        tools:ignore="ProtectedPermissions" />
+    <uses-permission android:name="android.permission.READ_USER_DICTIONARY" tools:node="remove" />
+    <uses-permission android:name="android.permission.WRITE_USER_DICTIONARY" tools:node="remove" />
 
     <!-- Only used by the optional "Show source app" clipboard setting; lets the
          keyboard note which app a clip was copied from. The user grants it
          explicitly in system Settings (Usage Access); off by default. -->
-    <uses-permission
-        android:name="android.permission.PACKAGE_USAGE_STATS"
-        tools:ignore="ProtectedPermissions" />
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:node="remove" />
 
     <!-- Save-to-gallery on API 24-28 only. From API 29 scoped storage lets an
          app write its own media without any permission, so this is capped. -->
-    <uses-permission
-        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
-        android:maxSdkVersion="29" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" tools:node="remove" />
 
     <!-- The keyboard's file manager, which keeps the tools that pick a file
          (gallery, Send files, AI chat, KDE Connect, the scanners) inside the
@@ -162,20 +141,16 @@
          the manager, after a disclosure. Refused, every pick still works through
          Android's picker. Not in a Play build: src/play removes it, and
          ChannelFeatures.FILE_MANAGER keeps the picks on Android's picker there. -->
-    <uses-permission
-        android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
-        tools:ignore="ScopedStorage" />
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" tools:node="remove" />
 
     <!-- The optional "User screenshots" clipboard setting, and the gallery
          tool's grid of photos and videos (#708). Photos and videos are two
          grants from Android 13; from 14 the dialog can grant only the photos
          the user picks, which READ_MEDIA_VISUAL_USER_SELECTED is. All asked
          for only after the in-app disclosure, never at install. -->
-    <uses-permission
-        android:name="android.permission.READ_EXTERNAL_STORAGE"
-        android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" tools:node="remove" />
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
-    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" tools:node="remove" />
     <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
 
     <!-- Only used by the optional fingerprint lock in Privacy, which puts a
@@ -183,7 +158,7 @@
          actions the user picked. Install-time and non-dangerous: it asks the
          system to check a fingerprint, and never sees the biometric itself.
          Nothing requests it when the lock is off. -->
-    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" tools:node="remove" />
 
     <!-- Notifications, from API 33. Used for things that finish while the user
          is somewhere else: a dictionary or model that has downloaded, an update
@@ -196,7 +171,7 @@
     <!-- Android 14+: told that a screenshot was taken of the settings app, nothing
          more, so "Screenshot to send feedback" can open the feedback form (#1242).
          A normal permission, granted at install. -->
-    <uses-permission android:name="android.permission.DETECT_SCREEN_CAPTURE" />
+    <uses-permission android:name="android.permission.DETECT_SCREEN_CAPTURE" tools:node="remove" />
 
     <!-- "Display over other apps", for one optional feature: the floating
          keyboard button (issue #374), a small button drawn over other apps
@@ -204,7 +179,7 @@
          The button is the only window drawn with it; nothing on screen is
          read. A special grant on a system Settings screen, asked for only
          when the user turns the button on, after a disclosure. -->
-    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" tools:node="remove" />
 
     <!-- The clock tool's alarms and timers. All of it only after the user
          sets an alarm or starts a timer; none of it does anything otherwise.
@@ -222,21 +197,19 @@
          - WAKE_LOCK: the phone stays awake for those same minutes.
          No RECEIVE_BOOT_COMPLETED: the keyboard's own start after a reboot
          re-arms the alarms (ClockEngine.rearmOnStart). -->
-    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
-    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED" />
-    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" tools:node="remove" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" tools:node="remove" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" tools:node="remove" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED" tools:node="remove" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" tools:node="remove" />
     <!-- LiteRT 2's litert-api AAR declares a data-sync foreground service
          permission for Play's AI pack downloads, which this app does not use
          (ai-delivery is excluded where litert is added). -->
-    <uses-permission
-        android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"
-        tools:node="remove" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" tools:node="remove" />
     <!-- Move to phone's clock (#1144): an alarm handed to the phone's own
          clock app through AlarmClock.ACTION_SET_ALARM, which the clock app
          checks this for. Install-time, never asked; used only on that tap. -->
-    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" tools:node="remove" />
 
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <!-- Declaring fine location implies these as required, which would hide
@@ -283,17 +256,17 @@
          deck through AnkiDroid's content provider. A runtime permission that
          AnkiDroid defines; asked for only when the user sends a word, behind
          PermissionDisclosures.ANKIDROID. -->
-    <uses-permission android:name="com.ichi2.anki.permission.READ_WRITE_DATABASE" />
+    <uses-permission android:name="com.ichi2.anki.permission.READ_WRITE_DATABASE" tools:node="remove" />
 
     <!-- The task apps' own permissions (#920): the To-do list tool's optional
          sync with one task list in OpenTasks or Tasks.org, which DAVx5 keeps
          in step with a CalDAV server. Runtime permissions those apps define;
          asked for only when the user turns the sync on, behind
          PermissionDisclosures.TASKS_*. -->
-    <uses-permission android:name="org.dmfs.permission.READ_TASKS" />
-    <uses-permission android:name="org.dmfs.permission.WRITE_TASKS" />
-    <uses-permission android:name="org.tasks.permission.READ_TASKS" />
-    <uses-permission android:name="org.tasks.permission.WRITE_TASKS" />
+    <uses-permission android:name="org.dmfs.permission.READ_TASKS" tools:node="remove" />
+    <uses-permission android:name="org.dmfs.permission.WRITE_TASKS" tools:node="remove" />
+    <uses-permission android:name="org.tasks.permission.READ_TASKS" tools:node="remove" />
+    <uses-permission android:name="org.tasks.permission.WRITE_TASKS" tools:node="remove" />
 
     <!-- The keyboard-mode editor lists installed apps (launcher activities)
          so a mode can be bound to specific apps; Android 11+ hides the app
@@ -471,6 +444,16 @@
     <!-- android:name is here only so the crash handler is installed before any
          other app code in the process — including the content-provider
          initialisers that run before the first activity. See WMApplication. -->
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" tools:node="remove" />
+
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" tools:node="remove" />
+
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" tools:node="remove" />
+
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" tools:node="remove" />
+
+    <uses-permission android:name="android.permission.USE_FINGERPRINT" tools:node="remove" />
+
     <application
         android:name="com.wasimaster.wmkeyboard.app.WMApplication"
         android:allowBackup="true"
@@ -2398,13 +2381,6 @@
         <!-- The sheet of apps a picture can be picked with (#1619). It runs in
              the asking screen's task, so the pick can be handed back. -->
         <activity
-            android:name="com.wasimaster.wmkeyboard.app.PicturePickActivity"
-            android:enableOnBackInvokedCallback="true"
-            android:excludeFromRecents="true"
-            android:exported="false"
-            android:label="@string/picture_pick_title"
-            android:theme="@style/Theme.WMKeyboard.Sheet" />
-        <activity
             android:name="com.wasimaster.wmkeyboard.app.TextActionsActivity"
             android:enableOnBackInvokedCallback="true"
             android:excludeFromRecents="true"
@@ -2515,14 +2491,6 @@
         <!-- The file manager's "Add a folder" (#1267): Android's folder picker,
              the same shape. In every build, Play's included: a picked folder
              needs no All files access. -->
-        <activity
-            android:name="com.wasimaster.wmkeyboard.app.FileTreePickActivity"
-            android:enableOnBackInvokedCallback="true"
-            android:excludeFromRecents="true"
-            android:exported="false"
-            android:launchMode="singleTask"
-            android:taskAffinity=""
-            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
         <!-- The notes vault's folder (#1211): Android's folder picker, the same
              shape, for an Obsidian or Zettel Notes vault. -->
@@ -2717,13 +2685,6 @@
 
         <!-- Same trampoline pattern for the file manager's storage pair, on
              Android 7 to 10. From Android 11 it asks through SpecialAccessActivity. -->
-        <activity
-            android:name="com.wasimaster.wmkeyboard.app.FilesPermissionActivity"
-            android:excludeFromRecents="true"
-            android:exported="false"
-            android:noHistory="true"
-            android:taskAffinity=""
-            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
         <!--
              directBootAware: the keyboard has to run before the user has ever
@@ -3032,18 +2993,6 @@
 
         <!-- The ring screen: over the lock screen, lights the display, out of
              recents so an answered alarm leaves nothing behind. -->
-        <activity
-            android:name="com.wasimaster.wmkeyboard.app.clock.ClockRingActivity"
-            android:enableOnBackInvokedCallback="true"
-            android:directBootAware="true"
-            android:excludeFromRecents="true"
-            android:exported="false"
-            android:launchMode="singleInstance"
-            android:showWhenLocked="true"
-            android:taskAffinity=""
-            android:theme="@style/Theme.WMKeyboard"
-            android:turnScreenOn="true"
-            tools:targetApi="27" />
 
         <!-- Control from adb and automation apps (Tasker, MacroDroid,
              Automate). Exported with no permission on purpose: those are the

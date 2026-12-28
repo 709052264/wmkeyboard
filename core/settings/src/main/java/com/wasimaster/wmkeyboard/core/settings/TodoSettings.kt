@@ -35,8 +35,6 @@ data class TodoSettings(
      */
     val version: Int = 0,
 ) {
-    /** Whether a list is picked and sync is on. */
-    val syncReady: Boolean get() = syncEnabled && syncAuthority.isNotEmpty() && syncListId >= 0
 }
 
 /** The DataStore half of [TodoSettings]. */
@@ -75,8 +73,4 @@ object TodoPrefs {
         if (new.version != old.version) p[VERSION] = new.version
     }
 
-    /** See [TodoSettings.version]. */
-    fun bumpVersion(p: MutablePreferences) {
-        p[VERSION] = (p[VERSION] ?: 0) + 1
-    }
 }

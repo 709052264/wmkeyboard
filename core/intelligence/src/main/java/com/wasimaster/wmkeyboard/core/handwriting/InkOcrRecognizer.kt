@@ -99,7 +99,7 @@ internal class InkOcrRecognizer private constructor(
          * (the graph's classes are the list plus blank and space).
          */
         fun open(pack: InkOcrModels.Pack, model: File, keys: File): InkOcrRecognizer? {
-            if (!ImageGenNative.available) return null
+            if (!false) return null
             val charset = runCatching { PaddleOcrPipeline.charset(keys.readText()) }.getOrNull() ?: return null
             val handle = ImageGenNative.nativeLoad(model.path, arrayOf(INPUT), arrayOf(OUTPUT), THREADS)
             if (handle == 0L) return null

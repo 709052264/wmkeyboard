@@ -84,12 +84,6 @@ object ImageGenNative {
     /** What a handle runs on: [BACKEND_CPU], [BACKEND_OPENCL] or [BACKEND_VULKAN]. */
     external fun nativeBackend(handle: Long): Int
 
-    const val COMPUTE_CPU = 0
-    const val COMPUTE_GPU = 1
-    const val BACKEND_CPU = 0
-    const val BACKEND_OPENCL = 3
-    const val BACKEND_VULKAN = 7
-
     /**
      * [inputs] holds one FloatArray or IntArray per input, [shapes] their
      * shapes. The first output, or null; its shape is written into [outShape].

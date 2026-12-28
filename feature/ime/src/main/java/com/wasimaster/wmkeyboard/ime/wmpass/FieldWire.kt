@@ -37,9 +37,6 @@ object FieldWire {
     /** Where WM Pass's item starts inside `privateImeOptions`. */
     const val PREFIX = "com.wasimaster.suite.field="
 
-    /** The provider's call that presses a button: the action id as its argument, [TOKEN] in its extras. */
-    const val ACTION_CALL = "action"
-
     /** The extra holding the screen's token, and the key in the tag. */
     const val TOKEN = "token"
 

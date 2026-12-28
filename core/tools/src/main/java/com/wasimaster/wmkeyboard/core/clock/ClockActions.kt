@@ -48,20 +48,6 @@ object ClockActions {
         return putAlarm(data, alarm.copy(enabled = on, snoozedUntil = 0, snoozeCount = 0, skipUntil = 0, date = date))
     }
 
-    /**
-     * The alarms that share a label (#1732), for switching a set of them, an
-     * hourly reminder say, on or off at once: each label that two or more
-     * alarms carry, as first written, with its alarms in list order. Labels
-     * match whatever their case and the spaces around them; alarms with no
-     * label are no group.
-     */
-    fun labelGroups(alarms: List<Alarm>): List<Pair<String, List<Alarm>>> =
-        alarms.filter { it.label.isNotBlank() }
-            .groupBy { labelKey(it.label) }
-            .values
-            .filter { it.size >= 2 }
-            .map { group -> group.first().label.trim() to group }
-
     /** Turns every alarm labelled [label] (#1732) on or off, each the way [setAlarmEnabled] would. */
     fun setLabelEnabled(
         data: ClockData,

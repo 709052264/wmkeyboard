@@ -47,10 +47,6 @@
     <uses-permission
         android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
         tools:node="remove" />
-    <uses-permission
-        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
-        android:maxSdkVersion="28"
-        tools:replace="android:maxSdkVersion" />
 
     <!--
        The clock tool's ring service. Play keeps the systemExempted
@@ -139,9 +135,6 @@
         <provider
             android:name="com.wasimaster.wmkeyboard.core.files.LocalFilesProvider"
             android:authorities="${applicationId}.localfiles"
-            tools:node="remove" />
-        <activity
-            android:name="com.wasimaster.wmkeyboard.app.FilesPermissionActivity"
             tools:node="remove" />
 
         <!--

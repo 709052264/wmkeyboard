@@ -126,17 +126,6 @@ class KdePairing(
         return listOf(Effect.StopTimer, Effect.Send(unpairPacket()))
     }
 
-    fun unpair(reachable: Boolean): List<Effect> {
-        val wasPaired = state == KdePairState.PAIRED
-        val effects = ArrayList<Effect>()
-        if (inProgress) effects += Effect.StopTimer
-        state = KdePairState.NOT_PAIRED
-        timestampSeconds = null
-        if (reachable) effects += Effect.Send(unpairPacket())
-        if (wasPaired) effects += Effect.Distrust
-        return effects
-    }
-
     fun onTimeout(): List<Effect> {
         if (!inProgress) return emptyList()
         state = KdePairState.NOT_PAIRED

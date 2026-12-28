@@ -36,21 +36,6 @@ object WhisperCppPlan {
     }
 
     /**
-     * Whether [model] asks for the GPU under [compute] (a [WhisperCompute]
-     * value). Auto leaves Tiny on the CPU: its encoder takes a few hundred
-     * milliseconds on a phone's cores, about what starting the GPU costs.
-     * Auto also stays on the CPU unless the GPU is an [adreno]: the Vulkan
-     * build other GPUs take is a large download of its own, and on many Mali
-     * GPUs no faster than the cores, so only GPU itself asks for it.
-     * Whether the phone can is [WhisperCpp]'s question, not this one.
-     */
-    fun wantsGpu(model: WhisperModel, compute: String, adreno: Boolean = PhoneGpu.adreno): Boolean = when (compute) {
-        WhisperCompute.GPU -> true
-        WhisperCompute.CPU -> false
-        else -> adreno && model.size != WhisperSize.TINY
-    }
-
-    /**
      * The Whisper codes to hand [WhisperCpp.transcribe] for a dictation in
      * [languageIds] (keyboard ids, first is the main one). An English-only
      * model takes none, and a model held to one language

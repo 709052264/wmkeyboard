@@ -382,7 +382,7 @@ internal fun StoredTextField(
         } else {
             {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (wmPassTitle != null) WmPassKeyButton(wmPassTitle, text, wmPassField, ::type)
+                    if (wmPassTitle != null) Unit
                     if (password) {
                         IconButton(onClick = { visible = !visible }) {
                             Icon(

@@ -86,8 +86,6 @@ data class ClockConfig(
     val lastTab: String = "clocks",
 ) {
     companion object {
-        /** [autoSnoozes] for an alarm that snoozes itself until someone answers it (#970). */
-        const val SNOOZE_UNTIL_ANSWERED = Int.MAX_VALUE
 
         /**
          * [upcomingNoticeMinutes] for a notice that is always there (#970): the

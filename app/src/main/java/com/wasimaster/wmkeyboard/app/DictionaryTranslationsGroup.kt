@@ -14,15 +14,6 @@ import com.wasimaster.wmkeyboard.core.ui.stringResource
 import com.wasimaster.wmkeyboard.core.vocab.VocabLanguages
 import kotlinx.coroutines.launch
 
-/**
- * Languages Wiktionary's English entries commonly translate into, offered
- * in the picker beside the packs' sidecars and the keyboard's languages.
- */
-private val WIKTIONARY_COMMON_CODES = listOf(
-    "ar", "bn", "cmn", "cs", "da", "de", "el", "es", "fa", "fi", "fr", "he", "hi", "hu", "id", "it",
-    "ja", "ko", "ms", "nl", "no", "pl", "pt", "ro", "ru", "sv", "sw", "ta", "th", "tr", "uk", "ur", "vi",
-)
-
 /** The codes the Dictionary tool translates into: the user's picks, else the keyboard's languages. */
 internal fun dictionaryTranslationCodes(settings: KeyboardSettings): List<String> =
     VocabLanguages.wantedCodes(settings.dictionaryTranslations.langList, settings.enabledLanguages.map { it.id })
@@ -65,15 +56,7 @@ internal fun DictionaryTranslationsGroup(repository: SettingsRepository, setting
                 },
             ) { picking = true }
             if (picking) {
-                TranslationLanguagesDialog(
-                    settings = settings,
-                    onDismiss = { picking = false },
-                    onChange = { codes -> scope.launch { repository.setDictionaryTranslationLangs(codes.joinToString(",")) } },
-                    chosenNow = { it.dictionaryTranslations.langList },
-                    title = stringResource(R.string.tooldetail_dictionary_translation_langs_title),
-                    body = stringResource(R.string.tooldetail_dictionary_translation_langs_dialog_body),
-                    extraCodes = WIKTIONARY_COMMON_CODES,
-                )
+                Unit
             }
         }
     }

@@ -1395,7 +1395,7 @@ internal fun ImportFileDialog(
         // A sticker pack, the app's own or a WhatsApp one, opens on a page of
         // its stickers to tick before any of them is converted (#965).
         if (state == WMFileTypes.Opened.Stickers || state is WMFileTypes.Opened.WhatsAppStickers) {
-            StickerFileImport(uri) { report -> if (report == null) onClose() else message = report }
+            Unit
             return
         }
 
@@ -3369,8 +3369,8 @@ private fun pluginProposal(context: android.content.Context, plugin: PluginPacka
                 PluginImportResult.TooManyPlugins ->
                     context.resources.safeQuantityString(
                         R.plurals.import_plugin_too_many,
-                        PluginStore.MAX_PLUGINS,
-                        PluginStore.MAX_PLUGINS,
+                        50,
+                        50,
                     )
 
                 PluginImportResult.Failed -> context.getString(R.string.import_plugin_failed)

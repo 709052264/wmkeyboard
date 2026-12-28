@@ -33,12 +33,6 @@ object SherpaQnnNative {
     /** Whether this build has it and the ONNX Runtime it needs, counting Play modules not fetched yet. */
     val shipped: Boolean get() = library.shipped && SherpaNative.shipped
 
-    /** Asks for both modules it needs. Idempotent. */
-    fun requestModules() {
-        if (!FeatureModules.onnx.installed) SherpaNative.requestModule()
-        if (!FeatureModules.sherpaQnn.installed) FeatureModules.sherpaQnn.requestInstall()
-    }
-
     /** Points the DSP's library search at [dir], where the NPU runtime's skel is. Process-wide. */
     @JvmStatic external fun nativeSetAdspDirectory(dir: String)
 

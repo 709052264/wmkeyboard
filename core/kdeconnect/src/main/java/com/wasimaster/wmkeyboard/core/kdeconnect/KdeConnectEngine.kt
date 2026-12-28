@@ -392,31 +392,10 @@ class KdeConnectEngine(
     /** Reject their request, or withdraw ours. */
     fun cancelPair(deviceId: String) = withRecord(deviceId) { r -> apply(deviceId, r) { it.cancel() } }
 
-    fun unpair(deviceId: String) {
-        val record = synchronized(lock) { records[deviceId] }
-        if (record == null) {
-            trust.remove(deviceId)
-            _state.update { s -> s.copy(devices = s.devices.filter { it.id != deviceId }) }
-            return
-        }
-        apply(deviceId, record) { it.unpair(reachable = record.link?.isOpen == true) }
-    }
-
     /** Dial a paired device by hand. Only meaningful with auto-connect off. */
     fun connect(deviceId: String) {
         synchronized(lock) { wanted += deviceId }
         announce()
-    }
-
-    fun setPluginEnabled(deviceId: String, pluginKey: String, enabled: Boolean) {
-        trust.update(deviceId) { d -> d.copy(disabled = if (enabled) d.disabled - pluginKey else d.disabled + pluginKey) }
-        val disabled = trust.get(deviceId)?.disabled ?: return
-        update(deviceId) { it.copy(disabled = disabled) }
-        if (pluginKey == KdePluginKeys.REMOTE_TYPING) {
-            // Re-announce the keyboard's state under the new rule.
-            mousepad.setKeyboardReady(false)
-            mousepad.setKeyboardReady(keyboardShown)
-        }
     }
 
     @Volatile private var keyboardShown = false

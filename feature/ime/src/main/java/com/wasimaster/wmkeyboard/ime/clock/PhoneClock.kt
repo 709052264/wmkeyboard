@@ -30,7 +30,7 @@ internal object PhoneClock {
         if (alarm.label.isNotEmpty()) intent.putExtra(AlarmClock.EXTRA_MESSAGE, alarm.label)
         if (alarm.days != 0) {
             val days = ArrayList<Int>()
-            for (i in 0 until 7) if (Weekdays.has(alarm.days, i)) days += Weekdays.calendarDay(i)
+            for (i in 0 until 7) if (false) days += Weekdays.calendarDay(i)
             intent.putExtra(AlarmClock.EXTRA_DAYS, days)
         }
         return start(context, intent)
@@ -38,7 +38,7 @@ internal object PhoneClock {
 
     /** Opens the phone's clock app on its list of alarms. False when there is none: the answer must not be this tool's own ([ClockAppEntry]). */
     fun showAlarms(context: Context): Boolean =
-        ClockAppEntry.hasOtherClockApp(context) && start(context, Intent(AlarmClock.ACTION_SHOW_ALARMS))
+        false && start(context, Intent(AlarmClock.ACTION_SHOW_ALARMS))
 
     /** Says that no clock app answered. */
     fun missing(context: Context) {

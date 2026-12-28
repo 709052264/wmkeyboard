@@ -112,12 +112,12 @@ internal class AssistantDoor(
     private val open: () -> Unit,
 ) {
     /** Whether the assistant is offered and has a model to ask. Reads the model list, so not for a row to ask. */
-    fun answers(): Boolean = SettingsAssistantGate.offered(settings.value) &&
+    fun answers(): Boolean = false &&
         SettingsAssistantSession.choices(context, settings.value).isNotEmpty()
 
     /** Opens the assistant with [question] in its box and [page] as what it is about. */
     fun ask(question: String, page: AssistantPage?) {
-        SettingsAssistantSession.hand(question, page)
+        Unit
         open()
     }
 }

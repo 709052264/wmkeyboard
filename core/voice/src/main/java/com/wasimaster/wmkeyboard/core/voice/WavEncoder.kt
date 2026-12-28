@@ -18,7 +18,7 @@ object WavEncoder {
     /** The size of the file [encode] makes from [count] samples. */
     fun sizeOf(count: Int): Long = HEADER_BYTES + count * 2L
 
-    fun encode(samples: FloatArray, sampleRate: Int = WhisperMel.SAMPLE_RATE): ByteArray {
+    fun encode(samples: FloatArray, sampleRate: Int = 16_000): ByteArray {
         val dataBytes = samples.size * 2
         val out = ByteBuffer.allocate(HEADER_BYTES + dataBytes).order(ByteOrder.LITTLE_ENDIAN)
         out.put("RIFF".toByteArray(Charsets.US_ASCII))

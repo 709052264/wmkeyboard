@@ -29,15 +29,6 @@ data class LocalDay(val year: Int, val month: Int, val day: Int) : Comparable<Lo
     /** 0 for Monday to 6 for Sunday. */
     val isoDayOfWeek: Int get() = Math.floorMod(epochDay + 3, 7L).toInt()
 
-    /** ISO-8601 week number, 1 to 53. */
-    val isoWeek: Int
-        get() {
-            // The week's Thursday decides which year the week belongs to.
-            val thursday = plusDays((3 - isoDayOfWeek).toLong())
-            val jan1 = LocalDay(thursday.year, 1, 1)
-            return ((thursday.epochDay - jan1.epochDay) / 7 + 1).toInt()
-        }
-
     val dayOfYear: Int get() = (epochDay - LocalDay(year, 1, 1).epochDay + 1).toInt()
 
     /** Midnight at the start of this day in [zone]. */

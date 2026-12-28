@@ -146,61 +146,6 @@ internal fun TimeWheel(
 }
 
 /**
- * A length of time on three drums, hours, minutes and seconds, for a timer set
- * by spinning (#1571). A tap on a number types it, as on [TimeWheel].
- */
-@Composable
-internal fun DurationWheel(ms: Long, onChange: (Long) -> Unit, modifier: Modifier = Modifier) {
-    val kb = LocalKbTheme.current
-    val seconds = (ms / 1000).coerceIn(0, MAX_SECONDS)
-    val parts = listOf((seconds / 3600).toInt(), (seconds / 60 % 60).toInt(), (seconds % 60).toInt())
-    val current by rememberUpdatedState(parts)
-    fun send(values: List<Int>) = onChange((values[0] * 3600L + values[1] * 60L + values[2]) * 1000L)
-    val descriptions = listOf(
-        stringResource(R.string.ime_clock_hour_desc),
-        stringResource(R.string.ime_clock_minute_desc),
-        stringResource(R.string.ime_clock_second_desc),
-    )
-    var typing by remember { mutableStateOf<DigitBoxes?>(null) }
-    val boxes = typing
-    // A preset tapped while typing is a new length in the same boxes.
-    LaunchedEffect(parts) { typing = typing?.holding(parts) }
-    if (boxes != null) {
-        DigitEntry(
-            boxes = boxes,
-            descriptions = descriptions,
-            between = { UNITS[it] },
-            padFirst = true,
-            onChange = { next ->
-                typing = next
-                send(next.values)
-            },
-            onDone = { typing = null },
-            modifier = modifier,
-        )
-        return
-    }
-    Box(modifier, contentAlignment = Alignment.Center) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(ITEM_HEIGHT)
-                .clip(kb.chipShape())
-                .background(kb.accent.copy(alpha = 0.14f)),
-        )
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            for (i in 0..2) {
-                Drum(
-                    count = if (i == 0) 100 else 60, value = parts[i], label = ::two, width = 46.dp, description = descriptions[i],
-                    onTap = { typing = DigitBoxes.duration(current[0], current[1], current[2], box = i) },
-                ) { v -> send(current.mapIndexed { j, old -> if (j == i) v else old }) }
-                Text(UNITS[i], color = kb.secondaryText, fontSize = 13.sp, modifier = Modifier.padding(end = if (i < 2) 10.dp else 0.dp))
-            }
-        }
-    }
-}
-
-/**
  * One drum. Cyclic drums repeat their values a few hundred times either way,
  * which is a loop as far as any thumb can tell. The value is reported when
  * the drum comes to rest, and a value set from outside (a quick chip) spins

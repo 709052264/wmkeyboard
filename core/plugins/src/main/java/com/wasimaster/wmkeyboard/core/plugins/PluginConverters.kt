@@ -148,18 +148,6 @@ object PluginConverters {
     fun matches(provider: PluginProviderSpec, fileName: String, mime: String?): Boolean =
         isConverter(provider) && asPreview(provider).matches(fileName, mime)
 
-    /**
-     * The converters in [refs] that take every one of [files] (name and MIME
-     * type), the closest fit first: an extension over a type family, as file
-     * previews rank. Empty for no files or more than [MAX_FILES].
-     */
-    fun choicesFor(refs: List<PluginProviderRef>, files: List<Pair<String, String?>>): List<PluginProviderRef> {
-        if (files.isEmpty() || files.size > MAX_FILES) return emptyList()
-        return refs
-            .filter { ref -> files.all { (name, mime) -> matches(ref.provider, name, mime) } }
-            .sortedByDescending { ref -> files.minOf { (name, mime) -> asPreview(ref.provider).fit(name, mime) } }
-    }
-
     // ---- Options -------------------------------------------------------------
 
     /** Where [option] starts: its default, else off for a switch and the first value for a choice. */
@@ -383,18 +371,6 @@ object PluginConverters {
         }
         is Reply.Pdf -> "pdf"
         else -> provider.to
-    }
-
-    /**
-     * The new file's name: the one the script [asked] for, cleaned to a single
-     * name with no folder, else [stem]; [extension] added unless it already
-     * ends that way. Never empty.
-     */
-    fun outputName(asked: String?, stem: String, extension: String): String {
-        val clean = asked?.let(::cleanName).orEmpty()
-        val base = clean.ifEmpty { cleanName(stem) }.ifEmpty { "converted" }
-        val ext = extension.lowercase()
-        return if (ext.isEmpty() || base.lowercase().endsWith(".$ext")) base else "$base.$ext"
     }
 
     private fun cleanName(raw: String): String =

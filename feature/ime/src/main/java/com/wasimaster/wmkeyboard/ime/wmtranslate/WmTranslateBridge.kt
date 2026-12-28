@@ -104,7 +104,7 @@ object WmTranslateBridge {
         val id = UUID.randomUUID().toString()
         val extras = Bundle().apply {
             putString(TranslateWire.ID, id)
-            putString(TranslateWire.TEXT, text.take(TranslateWire.MAX_TEXT))
+            putString(TranslateWire.TEXT, text.take(10_000))
             putString(TranslateWire.TO, target)
             if (source.isNotBlank()) putString(TranslateWire.FROM, source)
             putString(TranslateWire.ORIGIN, "keyboard")
@@ -148,8 +148,8 @@ object WmTranslateBridge {
             context.startActivity(
                 Intent(Intent.ACTION_SEND).setClassName(TranslateWire.APP_PACKAGE, "${TranslateWire.APP_PACKAGE}.app.MainActivity")
                     .setType("text/plain")
-                    .putExtra(Intent.EXTRA_TEXT, text.take(TranslateWire.MAX_TEXT))
-                    .apply { if (result.isNotBlank()) putExtra(EXTRA_RESULT, result.take(TranslateWire.MAX_TEXT)) }
+                    .putExtra(Intent.EXTRA_TEXT, text.take(10_000))
+                    .apply { if (result.isNotBlank()) putExtra(EXTRA_RESULT, result.take(10_000)) }
                     .apply { if (from.isNotBlank()) putExtra(EXTRA_SOURCE, from) }
                     .putExtra(EXTRA_TARGET, to)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
@@ -161,8 +161,8 @@ object WmTranslateBridge {
     fun save(context: Context, text: String, result: String, from: String, to: String): Boolean {
         if (!installed(context)) return false
         val extras = Bundle().apply {
-            putString(TranslateWire.TEXT, text.take(TranslateWire.MAX_TEXT))
-            putString(TranslateWire.RESULT, result.take(TranslateWire.MAX_TEXT))
+            putString(TranslateWire.TEXT, text.take(10_000))
+            putString(TranslateWire.RESULT, result.take(10_000))
             if (from.isNotBlank()) putString(TranslateWire.FROM, from)
             putString(TranslateWire.TO, to)
         }

@@ -110,7 +110,7 @@ internal object ProviderProbes {
                         }.orEmpty()
                     }
                     GeminiTranscribe.transcribe(
-                        asked, credential.model, FloatArray(WhisperMel.SAMPLE_RATE), GeminiTranscribe.Request(),
+                        asked, credential.model, FloatArray(16_000), GeminiTranscribe.Request(),
                     )
                 }
             }
@@ -222,7 +222,7 @@ internal object ProviderProbes {
                 {
                     TranscriptionClient.transcribe(
                         credential.url, key, credential.model, null,
-                        FloatArray(WhisperMel.SAMPLE_RATE),
+                        FloatArray(16_000),
                         path = credential.extra[CredentialSpec.PATH].orEmpty(),
                     )
                 }

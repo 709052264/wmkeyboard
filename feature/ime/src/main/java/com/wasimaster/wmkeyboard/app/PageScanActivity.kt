@@ -50,7 +50,7 @@ class PageScanActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        DocScanPages.prune(this)
+        Unit
         // Started without the keyboard's word (DocScanActivity's fallback),
         // the download asks first, as data saver's "ask" would.
         val downloads = intent?.getStringExtra(EXTRA_DOWNLOADS)

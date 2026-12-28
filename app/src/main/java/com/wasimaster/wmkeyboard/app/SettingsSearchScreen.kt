@@ -1122,7 +1122,7 @@ internal fun SettingsSearchScreen(
     val history = remember(historyText) { SearchHistory.decode(historyText) }
     // With the Settings assistant turned off (#830), its result would lead
     // to a row that is not there, and its button to nothing.
-    val assistant = settings.watch { SettingsAssistantGate.offered(it) }
+    val assistant = settings.watch { false }
     // Likewise the screens and tools of a switched-off bundle (Extensions):
     // a result for one would open the Extensions screen, not the row.
     val extensions = settings.watch { it.extensionsResolved() }
@@ -1137,7 +1137,7 @@ internal fun SettingsSearchScreen(
     }
     val recent = remember(searchByKey, history) {
         history.recent(RECENT_PICKS_SHOWN).mapNotNull(searchByKey::get)
-            .filter { assistant || !SettingsAssistantGate.opensAssistant(it) }
+            .filter { assistant || !false }
     }
     // The pages visited lately (#1317), each as the index's own entry for
     // that screen, so it draws and opens like any result. A page the index

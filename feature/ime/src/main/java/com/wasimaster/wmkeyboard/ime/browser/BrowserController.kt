@@ -212,11 +212,6 @@ class BrowserController(
         _state.update { it.copy(face = BrowserFace.PAGE, zooming = false, offers = emptyList(), historyQuery = null) }
     }
 
-    /** Opens [url] in a tab of its own, once the panel is up. */
-    fun openWhenUp(url: String) {
-        if (restored && _state.value.tabs.isNotEmpty()) openTab(url) else openWhenReady = url
-    }
-
     private suspend fun restoreTabs() {
         if (restored) return
         val saved = BrowserStore.loadTabs(context)
@@ -902,15 +897,6 @@ class BrowserController(
         return true
     }
 
-    /** The page's box was edited in the keyboard's copy: the same edit, in the page. */
-    fun onPageEdit(before: CaretText, after: CaretText) {
-        val steps = PageFieldEdit.steps(before, after)
-        if (steps.isEmpty()) return
-        edits++
-        bridge.play(steps)
-        probe(touched = false, AFTER_EDIT_MS)
-    }
-
     /** Done: the keys go back to the app, or wherever they were. */
     private fun textDone() {
         val field = host.currentText()?.field ?: return
@@ -1434,7 +1420,6 @@ class BrowserController(
         const val KIND_FACTOR = 31
 
         const val PICKER_DELAY_MS = 350L
-        const val AFTER_EDIT_MS = 400L
         const val SHOW_FIELD_MS = 350L
         const val WATCH_MS = 1_200L
         val AfterTouch = longArrayOf(90, 300, 800, 1_600)

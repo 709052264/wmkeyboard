@@ -281,10 +281,6 @@ internal class GalleryController(
         refused = emptyList()
     }
 
-    fun onFinish() {
-        scope.launch(Dispatchers.IO) { MediaPrep.sweep(app) }
-    }
-
     private fun refreshField() {
         val accepted = host.acceptedMimes()
         fun takes(mime: String) = accepted.any { ClipDescription.compareMimeTypes(mime, it) }
@@ -344,19 +340,6 @@ internal class GalleryController(
     /** A search box gives the keys back; what it searched for stays. */
     private fun endSearchTyping() {
         if (host.currentText()?.field?.isSearch == true) host.endText()
-    }
-
-    /** Whether Back has a search to leave before the panel: [onSearchBack]. Not under the viewer or the editor. */
-    val searchUp: Boolean
-        get() {
-            val s = _state.value
-            return s.viewer == null && s.editor == null &&
-                (host.currentText()?.field?.isSearch == true || s.headerQuery != null)
-        }
-
-    /** Back in a search: the box gives the keys back first, then the search goes. */
-    fun onSearchBack() {
-        if (host.currentText()?.field?.isSearch == true) host.endText() else dispatch(GalleryAction.ClearSearch)
     }
 
     /** What the album list is searched for: it narrows as it is typed, with nothing to wait for. */
@@ -1407,11 +1390,6 @@ internal class GalleryController(
             edit.isEmpty -> MediaPrep.prepareImage(app, item, opts)
             else -> MediaPrep.prepareImage(app, item, opts, sourceOf(item, edit)) { bmp -> PhotoEditRenderer.render(bmp, edit, stickers) }
         }
-    }
-
-    /** The Send files tool opened this panel: the Send button hands the picks to it (#729). */
-    fun openForLink() {
-        _state.update { it.copy(forLink = true) }
     }
 
     private fun send(requested: SendMode) {

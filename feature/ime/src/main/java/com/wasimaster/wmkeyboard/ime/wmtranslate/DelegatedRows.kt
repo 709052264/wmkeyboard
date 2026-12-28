@@ -32,7 +32,7 @@ object DelegatedRows {
         return when {
             row == null -> reply.apply { putString(TranslateWire.CODE, TranslateWire.NO_ROW); putString(TranslateWire.ERROR, "That plugin is not installed or is off in WM Keyboard") }
             text.isBlank() -> reply.apply { putString(TranslateWire.CODE, TranslateWire.NO_TEXT); putString(TranslateWire.ERROR, "Nothing to translate") }
-            text.length > TranslateWire.MAX_TEXT -> reply.apply { putString(TranslateWire.CODE, TranslateWire.TOO_LONG); putString(TranslateWire.ERROR, "Too long") }
+            text.length > 10_000 -> reply.apply { putString(TranslateWire.CODE, TranslateWire.TOO_LONG); putString(TranslateWire.ERROR, "Too long") }
             else -> try {
                 val t = PluginReplies.translation(PluginProviders.call(row.key, PluginReplies.translateRequest(text, to, from)))
                 if (t == null) {

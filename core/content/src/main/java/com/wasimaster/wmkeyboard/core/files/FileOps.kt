@@ -105,14 +105,6 @@ object FileOps {
         }
     }
 
-    /** Makes [name] in [dir]. The new folder, or null when the name is no good or the disk said no. */
-    fun newFolder(dir: File, name: String): File? {
-        if (!validName(name)) return null
-        val folder = File(dir, name.trim())
-        if (folder.exists()) return null
-        return folder.takeIf { it.mkdir() }
-    }
-
     /** Renames [file] within its folder. The renamed file, or null when the name is no good or taken. */
     fun rename(file: File, name: String): File? {
         if (!validName(name)) return null

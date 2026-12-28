@@ -59,9 +59,6 @@ class NoteBlockList internal constructor(
         return line
     }
 
-    /** The index of the block that holds the note's [line]. */
-    fun indexOfLine(line: Int): Int = NoteBlocks.indexOfLine(blocks, line)
-
     val lineCount: Int get() = blocks.last().lastLine + 1
 
     /**
@@ -103,13 +100,6 @@ class NoteBlockList internal constructor(
  * Pure Kotlin: the tests run it on the JVM.
  */
 object NoteBlocks {
-
-    /**
-     * How long a note is, in UTF-16 units, before the keyboard edits it as
-     * blocks. Shorter ones keep the editor that lays the note out whole, which
-     * is quick at that size.
-     */
-    const val LONG_NOTE = 20_000
 
     /** Below this, the rich edits read the whole text: cutting it would cost more than it saves. */
     private const val WINDOW_FROM = 4_000
@@ -200,17 +190,6 @@ object NoteBlocks {
         while (lo < hi) {
             val mid = (lo + hi + 1) / 2
             if (blocks[mid].start <= offset) lo = mid else hi = mid - 1
-        }
-        return lo
-    }
-
-    /** The index of the block in [blocks] that holds [line]. */
-    fun indexOfLine(blocks: List<NoteBlock>, line: Int): Int {
-        var lo = 0
-        var hi = blocks.lastIndex
-        while (lo < hi) {
-            val mid = (lo + hi + 1) / 2
-            if (blocks[mid].firstLine <= line) lo = mid else hi = mid - 1
         }
         return lo
     }

@@ -291,7 +291,7 @@ private fun FoldableHeading(folded: Boolean?, colors: ChatMarkdownColors, onTogg
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f)) { heading() }
-        NoteFoldButton(folded, if (folded) colors.text else colors.dim, onToggle)
+        Unit
     }
 }
 
@@ -763,53 +763,6 @@ internal fun highlight(code: String, language: String, dark: Boolean): Annotated
             token.start,
             token.end,
         )
-    }
-}
-
-/**
- * [code] coloured by a plugin's [grammar] when there is one, else by the
- * keyboard's own tokenizer for [language]. The grammar's richer kinds share
- * the five colours: tags and keywords alike, attributes and constants as
- * numbers, functions as types, headings bold, links underlined. A grammar
- * can take a while, so never call this on the main thread; it gives up soon
- * after [isActive] turns false.
- */
-internal fun highlightWith(
-    code: String,
-    language: String,
-    dark: Boolean,
-    grammar: com.wasimaster.wmkeyboard.core.plugins.PluginSyntax.Grammar?,
-    isActive: () -> Boolean,
-): AnnotatedString =
-    if (grammar == null) {
-        highlight(code, language, dark)
-    } else {
-        highlightTokens(code, com.wasimaster.wmkeyboard.core.plugins.PluginSyntax.tokens(code, grammar, isActive), dark)
-    }
-
-/** [code] with a plugin grammar's [tokens] coloured. */
-internal fun highlightTokens(code: String, tokens: List<com.wasimaster.wmkeyboard.core.plugins.PluginSyntax.Token>, dark: Boolean): AnnotatedString = buildAnnotatedString {
-    append(code)
-    val palette = if (dark) SYNTAX_DARK else SYNTAX_LIGHT
-    for (token in tokens) {
-        if (token.start < 0 || token.end > code.length || token.start >= token.end) continue
-        addStyle(pluginSpan(token.kind, palette), token.start, token.end)
-    }
-}
-
-private fun pluginSpan(kind: com.wasimaster.wmkeyboard.core.plugins.PluginSyntax.Kind, palette: Array<Color>): SpanStyle {
-    // Named through the import: a val holding the enum class itself is its
-    // companion object, which has no entries.
-    return when (kind) {
-        Kind.COMMENT -> SpanStyle(color = palette[0], fontStyle = FontStyle.Italic)
-        Kind.STRING -> SpanStyle(color = palette[1])
-        Kind.NUMBER, Kind.CONSTANT, Kind.ATTRIBUTE -> SpanStyle(color = palette[2])
-        Kind.KEYWORD, Kind.TAG, Kind.OPERATOR -> SpanStyle(color = palette[3])
-        Kind.TYPE, Kind.FUNCTION -> SpanStyle(color = palette[4])
-        Kind.HEADING -> SpanStyle(color = palette[3], fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-        Kind.LINK -> SpanStyle(color = palette[1], textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline)
-        Kind.EMPHASIS -> SpanStyle(fontStyle = FontStyle.Italic)
-        Kind.PUNCTUATION -> SpanStyle(color = palette[0])
     }
 }
 

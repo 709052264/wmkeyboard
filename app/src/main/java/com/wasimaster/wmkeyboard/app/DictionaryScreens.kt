@@ -208,7 +208,7 @@ private fun dropDictionaryShortcuts(context: android.content.Context, words: Set
         val store = com.wasimaster.wmkeyboard.core.snippets.SnippetStore(
             java.io.File(context.filesDir, "snippets/snippets.json"),
         )
-        if (com.wasimaster.wmkeyboard.core.snippets.DictionaryShortcuts.removeFor(store, words) > 0) store.save()
+        if (com.wasimaster.wmkeyboard.core.snippets.DictionaryShortcuts.removeFor(store, words) > 0) Unit
     }
 }
 
@@ -218,7 +218,7 @@ private fun respellDictionaryShortcuts(context: android.content.Context, from: S
         val store = com.wasimaster.wmkeyboard.core.snippets.SnippetStore(
             java.io.File(context.filesDir, "snippets/snippets.json"),
         )
-        if (com.wasimaster.wmkeyboard.core.snippets.DictionaryShortcuts.respell(store, from, to) > 0) store.save()
+        if (com.wasimaster.wmkeyboard.core.snippets.DictionaryShortcuts.respell(store, from, to) > 0) Unit
     }
 }
 
@@ -901,7 +901,7 @@ internal fun DictionarySettings(repository: SettingsRepository, settings: LiveSe
                                     java.io.File(context.filesDir, "snippets/snippets.json"),
                                 )
                                 if (com.wasimaster.wmkeyboard.core.snippets.DictionaryShortcuts.add(store, typed, word) != null) {
-                                    store.save()
+                                    Unit
                                 }
                             }
                         }

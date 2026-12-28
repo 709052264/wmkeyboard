@@ -95,9 +95,9 @@ private interface FrameSink : Closeable {
 
 /** A GIF, written to the scratch file a frame at a time. */
 private class GifSink(private val gif: GifEncoder) : FrameSink {
-    override fun add(argb: IntArray, durationMs: Int) = gif.addFrame(argb, durationMs)
+    override fun add(argb: IntArray, durationMs: Int) = Unit
 
-    override fun finish() = gif.finish()
+    override fun finish() = Unit
 
     override fun close() = Unit
 }

@@ -198,7 +198,7 @@ object FlashcardImport {
                 words[lemma] = existing.copy(senses = senses + sense)
                 continue
             }
-            if (words.size >= VocabPackFile.MAX_WORDS) continue
+            if (words.size >= 5_000) continue
             words[lemma] = VocabWord(
                 word = lemma,
                 respelling = card.reading,

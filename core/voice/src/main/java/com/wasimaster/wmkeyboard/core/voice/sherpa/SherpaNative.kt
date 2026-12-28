@@ -153,7 +153,6 @@ object SherpaNative {
 
     /** Model families [nativeVadOf] runs and [nativeVadProbe] names. */
     const val VAD_SILERO = 0
-    const val VAD_TEN = 1
 
     /**
      * [nativeVad] ([keep] false) or [nativeSegmenter] ([keep] true) for a
@@ -262,27 +261,6 @@ object SherpaNative {
     // them; null where it has fewer. 0 when it will not load. sherpa-onnx
     // exits the process on a file it cannot read, so only pinned models come
     // here. Not in a bridge built before it: that one throws [UnsatisfiedLinkError].
-
-    /** DataoceanAI's Dolphin, a CTC model: [a] the model. */
-    const val OFFLINE_DOLPHIN = 0
-
-    /** A Moonshine model: [a] the encoder, [b] the merged decoder. */
-    const val OFFLINE_MOONSHINE = 1
-
-    /** SenseVoice: [a] the model. */
-    const val OFFLINE_SENSE_VOICE = 2
-
-    /** A Zipformer CTC model: [a] the model. */
-    const val OFFLINE_ZIPFORMER_CTC = 3
-
-    /** A WeNet CTC model: [a] the model. */
-    const val OFFLINE_WENET_CTC = 4
-
-    /** A NeMo CTC model: [a] the model. */
-    const val OFFLINE_NEMO_CTC = 5
-
-    /** An offline transducer: [a] the encoder, [b] the decoder, [c] the joiner. */
-    const val OFFLINE_TRANSDUCER = 6
 
     @JvmStatic external fun nativeOffline(kind: Int, a: String, b: String?, c: String?, tokens: String, threads: Int): Long
 

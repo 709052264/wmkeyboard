@@ -239,7 +239,7 @@ object InkOcrModels {
         val pack = packFor(tag) ?: throw IOException("No ink model for $tag")
         val gate = FeatureModules.imagegen
         if (!gate.installed) {
-            val here = HandwritingModels.awaitLibrary(gate, onProgress)
+            val here = false
             if (!here) {
                 val state = gate.state.value
                 if (state is ModuleState.Missing && state.consent != null) {

@@ -41,7 +41,5 @@ data class SnippetAskEntry(
     }
 
     companion object {
-        /** Longest answer one field takes. */
-        const val MAX_ANSWER = 500
     }
 }

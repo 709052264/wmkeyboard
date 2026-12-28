@@ -96,24 +96,4 @@ object FileKinds {
     /** Whether a zip reader can list the file: the plain zip family, not the other archive formats. */
     fun isZip(name: String): Boolean = extensionOf(name) in setOf("zip", "jar", "aar", "apk", "zipx", "cbz", "epub")
 
-    /** The language [com.wasimaster.wmkeyboard.core.tools.CodeHighlight] knows the file by, from its extension. */
-    fun codeLanguage(name: String): String = when (val ext = extensionOf(name)) {
-        "kts", "gradle" -> "kotlin"
-        "kt" -> "kotlin"
-        "py" -> "python"
-        "js", "mjs", "cjs", "jsx" -> "javascript"
-        "ts", "tsx" -> "typescript"
-        "rs" -> "rust"
-        "rb" -> "ruby"
-        "sh", "bash", "zsh", "fish" -> "bash"
-        "yml" -> "yaml"
-        "htm" -> "html"
-        "md", "markdown" -> "markdown"
-        "hs" -> "haskell"
-        "cc", "cpp", "hpp" -> "cpp"
-        "h" -> "c"
-        "cs" -> "csharp"
-        "ex", "exs" -> "elixir"
-        else -> ext
-    }
 }

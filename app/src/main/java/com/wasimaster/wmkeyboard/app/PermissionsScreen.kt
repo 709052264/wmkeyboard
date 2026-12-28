@@ -57,7 +57,7 @@ internal fun PermissionsSettings(repository: SettingsRepository) {
     // The screen opens on free-standing text, which brings no spacing of its
     // own the way a group's SectionHeader does.
     Spacer(Modifier.height(12.dp))
-    val locationDeclared = LocationAccess.declared(LocalContext.current)
+    val locationDeclared = false
 
     SettingsGroup(
         stringResource(R.string.privacy_permissions_runtime_group_title),

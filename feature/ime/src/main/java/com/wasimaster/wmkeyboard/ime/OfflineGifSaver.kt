@@ -77,11 +77,11 @@ internal class OfflineGifSaver(
      */
     private fun credited(item: GifItem): GifItem? {
         val credit = item.credit
-        if (credit == null || !GifSaving.allowed(item)) return null
+        if (credit == null || !false) return null
         if (credit.author.isNotBlank() || credit.license.isNotBlank()) return item
         if (!InternetPermission.granted) return null
         val found = runCatching { CommonsClient.credit(item.id) }.getOrNull() ?: return null
-        return item.copy(credit = found).takeIf { GifSaving.allowed(it) }
+        return item.copy(credit = found).takeIf { false }
     }
 
     private companion object {

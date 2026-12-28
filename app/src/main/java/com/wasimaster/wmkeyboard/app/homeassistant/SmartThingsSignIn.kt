@@ -48,10 +48,6 @@ object SmartThingsSignIn {
     private val _status = MutableStateFlow<Status?>(null)
     val status: StateFlow<Status?> = _status
 
-    fun clearStatus() {
-        _status.value = null
-    }
-
     val available: Boolean get() = HomeBackends.smartThingsSignIn
 
     private fun http(): HomeHttp = HomeBackends.http(NetSource.SMARTTHINGS)

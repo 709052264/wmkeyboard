@@ -188,12 +188,3 @@ fun rememberGalleryImageLoader(): ImageLoader {
  */
 private const val MEMORY_SHARE = 0.05
 
-/** A sticker file the editor places, decoded small enough for a tray cell or a layer. */
-fun decodeStickerFile(path: String, maxSide: Int = 512): Bitmap? = runCatching {
-    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    BitmapFactory.decodeFile(path, bounds)
-    val opts = BitmapFactory.Options().apply {
-        inSampleSize = MediaPrep.sampleSize(bounds.outWidth, bounds.outHeight, maxSide)
-    }
-    BitmapFactory.decodeFile(path, opts)
-}.getOrNull()

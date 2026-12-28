@@ -29,7 +29,7 @@ import kotlinx.serialization.json.putJsonArray
 object LibreTranslateClient {
 
     /** Longest text we send, matching [TranslateClient.MAX_CHARS]. */
-    const val MAX_CHARS = TranslateClient.MAX_CHARS
+    const val MAX_CHARS = 2500
 
     /**
      * Blocking; call on an IO dispatcher. Throws on failure.

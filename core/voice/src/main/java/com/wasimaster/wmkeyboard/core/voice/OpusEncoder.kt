@@ -47,7 +47,7 @@ object OpusEncoder {
      */
     fun encode(
         samples: FloatArray,
-        sampleRate: Int = WhisperMel.SAMPLE_RATE,
+        sampleRate: Int = 16_000,
         bitrate: Int = BITRATE,
     ): ByteArray? {
         if (!available) return null
@@ -55,7 +55,7 @@ object OpusEncoder {
     }
 
     /** A fresh encoder to feed as audio arrives, or null when the library is not here. */
-    fun newStream(sampleRate: Int = WhisperMel.SAMPLE_RATE, bitrate: Int = BITRATE): Stream? {
+    fun newStream(sampleRate: Int = 16_000, bitrate: Int = BITRATE): Stream? {
         if (!available) return null
         val handle = runCatching { nativeOpen(sampleRate, bitrate) }.getOrDefault(0L)
         return if (handle == 0L) null else Stream(handle)

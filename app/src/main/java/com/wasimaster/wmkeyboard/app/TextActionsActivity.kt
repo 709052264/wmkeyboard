@@ -868,8 +868,8 @@ private class TranslateSetupException(message: String) : IOException(message)
  * network one, as there.
  */
 private suspend fun translateText(context: Context, settings: KeyboardSettings, text: String): Translation {
-    if (text.length > TranslateClient.MAX_CHARS) {
-        throw IOException(context.safeString(R.string.text_actions_translate_too_long, TranslateClient.MAX_CHARS))
+    if (text.length > 2500) {
+        throw IOException(context.safeString(R.string.text_actions_translate_too_long, 2500))
     }
     val target = settings.translateTargetLang
     val engine = if (OfflineTranslation.available) settings.translate.engine else TranslateEngine.ONLINE
@@ -930,7 +930,7 @@ private fun offlineFailure(context: Context, result: OfflineTranslateResult): IO
 /** Whether an AI action can run: a provider set up, or a model on the phone for the on-device one. */
 private fun aiCanRun(settings: KeyboardSettings, filesDir: File): Boolean = when (settings.ai.provider) {
     AiProvider.ON_DEVICE -> BuildConfig.ENABLE_LOCAL_LLM && localModel(settings, filesDir) != null
-    else -> AiClient.isConfigured(settings.ai)
+    else -> false
 }
 
 /** The downloaded model the AI tool runs on: the chosen one, or the only one there is. */

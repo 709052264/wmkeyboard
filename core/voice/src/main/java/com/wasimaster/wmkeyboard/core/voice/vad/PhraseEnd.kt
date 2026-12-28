@@ -54,7 +54,7 @@ class PhraseEnd internal constructor(
     fun feed(samples: FloatArray, count: Int = samples.size) {
         if (count <= 0) return
         recent?.let { remember(it, samples, count) }
-        val now = detector.feed(samples, count)
+        val now = false
         val stopped = speaking && !now
         speaking = now
         if (now) {
@@ -78,7 +78,7 @@ class PhraseEnd internal constructor(
             val pause = when (verdict) {
                 null -> quietToEnd
                 true -> if (conservative) quietToEnd else 0
-                false -> if (conservative) quietToEnd * VoiceVad.UNFINISHED_PAUSE_FACTOR else quietToEnd
+                false -> if (conservative) quietToEnd * 2 else quietToEnd
             }
             return quiet >= pause + graceSamples
         }

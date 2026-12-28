@@ -74,7 +74,6 @@ data class CalendarUi(
 ) {
     val editing: Boolean get() = draft?.eventId != null
 
-    fun holidaysOn(day: EventDate): List<HolidayMark> = holidays[day].orEmpty()
 }
 
 /** A holiday as the panel draws it: [name] in the phone's language where it is the country's own. */

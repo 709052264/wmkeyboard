@@ -26,7 +26,4 @@ data class PomodoroPlan(
         PomodoroPhase.SHORT_BREAK, PomodoroPhase.LONG_BREAK -> PomodoroRun(PomodoroPhase.FOCUS, run.completed)
     }
 
-    /** Where in the current set of [longEvery] the run is, for the dots under the timer. */
-    fun dotsFilled(run: PomodoroRun): Int =
-        if (longEvery <= 0) 0 else run.completed % longEvery
 }

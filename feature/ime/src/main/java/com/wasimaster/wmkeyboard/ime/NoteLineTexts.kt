@@ -35,22 +35,6 @@ internal object NoteLineTexts {
         notes.filterNot { it.locked || it.archived || it.inTrash }
             .map { NoteLineText(it.displayTitle(), NoteMarkup.strip(it.body), it.id) }
 
-    /**
-     * Whether any clip may be read: the user added them ([extras]), the field
-     * is not [privateField] (a password's, or incognito's: [privateForClips]), and the clipboard is
-     * [accessible], which is only asked when the rest is so.
-     */
-    fun mayReadClips(extras: Set<NoteLineExtra>, privateField: Boolean, accessible: () -> Boolean): Boolean =
-        NoteLineExtra.CLIPS in extras && !privateField && accessible()
-
-    /**
-     * Whether a field is private for the clips: a password's always, and an
-     * [incognito] one unless the user asked for clips there too
-     * ([alsoInIncognito], #1099).
-     */
-    fun privateForClips(secureField: Boolean, incognito: Boolean, alsoInIncognito: Boolean): Boolean =
-        secureField || (incognito && !alsoInIncognito)
-
     /** Whether [clip] may be read at [now], where an unpinned clip is kept for [expiryMillis] (0 for ever). */
     fun usable(clip: ClipItem, expiryMillis: Long, now: Long): Boolean {
         if (!clip.kind.isTextual || clip.sensitive) return false

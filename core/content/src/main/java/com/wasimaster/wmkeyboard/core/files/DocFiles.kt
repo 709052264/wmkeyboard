@@ -153,17 +153,6 @@ object DocFiles {
         return found
     }
 
-    /** Makes [name] in the folder [dir]. The new folder, or null when the name is no good, taken, or refused. */
-    fun newFolder(context: Context, dir: String, name: String): String? {
-        if (!FileOps.validName(name)) return null
-        val clean = name.trim()
-        if (RemoteFiles.isRemote(dir)) return RemoteFiles.makeFolder(context, dir, clean, unique = false)
-        if (list(context, dir, showHidden = true)?.any { it.name == clean } != false) return null
-        return runCatching {
-            DocumentsContract.createDocument(context.contentResolver, Uri.parse(dir), Document.MIME_TYPE_DIR, clean)
-        }.getOrNull()?.toString()
-    }
-
     /** Renames [path] where it is. Its new name, which a provider may hand back as a new URI; null when refused. */
     fun rename(context: Context, path: String, name: String): String? {
         if (!FileOps.validName(name)) return null
@@ -473,11 +462,6 @@ object DocFiles {
         }
     }
 
-    /** What the zip at [path] holds, for its preview; null when it is not one, or unreadable. */
-    fun zipEntries(context: Context, path: String, cap: Int = FileZip.LIST_CAP): List<FileZip.Item>? = runCatching {
-        input(context, path)?.use { FileZip.entries(it, cap) }
-    }.getOrNull()
-
     private fun zipSource(context: Context, node: Node): FileZip.Source = object : FileZip.Source {
         override val name = node.name
         override val isDirectory = node.isDirectory
@@ -543,49 +527,6 @@ object DocFiles {
         RemoteFiles.isRemote(path) -> null
         isDoc(path) -> context.contentResolver.openOutputStream(Uri.parse(path), "w")
         else -> File(path).outputStream()
-    }
-
-    /**
-     * A copy of [source], a finished file in the app's cache, as a new file
-     * called [name] in [dir]: a converted file going next to its original
-     * (#1663). A name already taken gets `name (1)`, or the provider's own
-     * free name; nothing is written over. The new file's path, or null, in
-     * which case nothing of it is left behind.
-     */
-    suspend fun saveNew(context: Context, source: File, dir: String, name: String, mime: String): String? {
-        val scope = currentCoroutineContext()
-        if (RemoteFiles.isRemote(dir)) {
-            return try {
-                RemoteFiles.write(
-                    context,
-                    dir,
-                    name,
-                    body = { out -> source.inputStream().use { it.copyTo(out) } },
-                    check = { scope.ensureActive() },
-                )
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                null
-            }
-        }
-        val target = makeFile(context, dir, Node("", name, false, mime, source.length())) ?: return null
-        val whole = try {
-            output(context, target)?.use { out ->
-                source.inputStream().use { it.copyTo(out, BUFFER) }
-                true
-            } ?: false
-        } catch (e: CancellationException) {
-            remove(context, target, ArrayList())
-            throw e
-        } catch (e: Exception) {
-            false
-        }
-        if (!whole) {
-            remove(context, target, ArrayList())
-            return null
-        }
-        return target
     }
 
     // ---- Inside ------------------------------------------------------------
