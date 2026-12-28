@@ -4,6 +4,8 @@ import android.app.Application
 import android.content.Context
 import com.wasimaster.wmkeyboard.BuildConfig
 import com.wasimaster.wmkeyboard.app.drive.installDriveAuth
+import com.wasimaster.wmkeyboard.app.llm.installLlmDelivery
+import com.wasimaster.wmkeyboard.app.translate.installTranslateDelivery
 import com.wasimaster.wmkeyboard.app.llm.llmSplitCompat
 import com.wasimaster.wmkeyboard.app.modules.installOnDemandDelivery
 import com.wasimaster.wmkeyboard.core.debug.DebugLog
@@ -139,7 +141,7 @@ open class WMApplication : Application() {
         com.wasimaster.wmkeyboard.core.modules.GoogleLibraries.applyToGates()
         // Builds without Harper used to switch the spell checker off, and that
         // state outlives the update; the merged checker answers everywhere.
-        Unit
+        com.wasimaster.wmkeyboard.spell.SpellCheckerComponent.restore(this)
         // Publishes the Drive token provider, if this build has one at all, so
         // the backup job can find it. Here rather than in the activity or the
         // keyboard because either of those may be what started the process, and
@@ -149,9 +151,9 @@ open class WMApplication : Application() {
         // Points LocalLlmEngine at Play's module installer, if this build
         // delivers the AI runtime on demand at all. A no-op elsewhere: those
         // builds compile the runtime in, and the default gate already says so.
-        Unit
+        installLlmDelivery(this)
         // The same for ML Kit's translator and OnDeviceTranslator.
-        Unit
+        installTranslateDelivery(this)
         // The Dropbox, OneDrive and Box client ids, which live in BuildConfig and
         // so cannot be read from the library module that needs them.
         BackupClients.install(
@@ -186,7 +188,7 @@ open class WMApplication : Application() {
         com.wasimaster.wmkeyboard.core.handwriting.InkOcrModels.attach(filesDir)
         // Where offline Whisper keeps its GPU verdicts and the kernels the
         // driver compiled, before the keyboard can dictate. One small read.
-        Unit
+        com.wasimaster.wmkeyboard.core.voice.whisper.WhisperCppGpu.attach(this)
         // Which GPU builds of llama.cpp and whisper.cpp this phone can take:
         // the Vulkan version the system reports, one package-manager read.
         com.wasimaster.wmkeyboard.core.util.PhoneGpu.attach(this)
@@ -225,9 +227,9 @@ open class WMApplication : Application() {
         val repository = SettingsRepository(this)
         SyncWatcher.start(this, repository)
         // The On-device AI row's temperature and top_p, for both runtimes.
-        Unit
+        com.wasimaster.wmkeyboard.core.localllm.LocalLlmSampling.start(repository)
         // The installed plugins' providers, as rows of the provider lists.
-        Unit
+        com.wasimaster.wmkeyboard.ime.PluginProviderBridge.start(this, repository)
         // WM Translate as a row of the translate list, and the setup it may read when shared.
         com.wasimaster.wmkeyboard.ime.wmtranslate.WmTranslateBridge.start(this, repository)
         // The AI setup WM Calendar may read, when the person shares it.
@@ -257,12 +259,12 @@ open class WMApplication : Application() {
         // the keyboard starts at boot anyway, and this puts them back then.
         // Free for anyone who never set one (one file-exists check), and off
         // the main thread for those who did.
-        Unit
+        com.wasimaster.wmkeyboard.core.clock.ClockEngine.rearmOnStart(this)
         // The same for the reminders plugins set, for the same reason. Free
         // for anyone with no plugin that declares reminders.
-        Unit
+        com.wasimaster.wmkeyboard.core.plugins.PluginReminderAlarms.rearmOnStart(this)
         // And the to-do list's (#995). Free for anyone with no list.
-        Unit
+        com.wasimaster.wmkeyboard.core.todo.TodoReminders.rearmOnStart(this)
         // The app icon's menu, which the user arranges (#970): handed to the
         // launcher off the main thread, and only when it changed since.
         AppIconMenu.publishOnStart(this)

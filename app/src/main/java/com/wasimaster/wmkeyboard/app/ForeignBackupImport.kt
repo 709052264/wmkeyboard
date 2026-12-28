@@ -629,7 +629,7 @@ internal suspend fun applyForeignBackup(
             val store = SnippetStore(File(context.filesDir, "snippets/snippets.json"))
             val folder = store.addFolder(keyboardName(context, backup.keyboard)).id
             store.addAll(backup.snippets, fallbackFolderId = folder)
-            Unit
+            store.save()
         }
         counted(R.plurals.foreign_backup_done_snippets, backup.snippets.size)
     }

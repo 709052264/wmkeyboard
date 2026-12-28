@@ -104,6 +104,23 @@ internal object DownloadProgressFlows {
             }
         }
 
+    fun localLlm(context: Context, id: String): Flow<DownloadProgress> =
+        LocalLlmDownloadManager.states.map { states ->
+            when (val status = states[id]) {
+                is LocalLlmDownloadManager.DownloadStatus.Downloading ->
+                    DownloadProgress.Running(status.bytes, status.total)
+                LocalLlmDownloadManager.DownloadStatus.Downloaded -> DownloadProgress.Done
+                is LocalLlmDownloadManager.DownloadStatus.Failed ->
+                    DownloadProgress.Failed(context.reason(status.messageRes, status.messageArg))
+                // Paused is resumable and the user paused it: the shade has
+                // nothing to add, exactly as for a paused dictionary pack.
+                is LocalLlmDownloadManager.DownloadStatus.Paused,
+                LocalLlmDownloadManager.DownloadStatus.NotDownloaded,
+                null,
+                -> DownloadProgress.Gone
+            }
+        }
+
     fun vocab(context: Context, key: String): Flow<DownloadProgress> =
         VocabDownloadManager.states.map { states ->
             when (val status = states[key]) {

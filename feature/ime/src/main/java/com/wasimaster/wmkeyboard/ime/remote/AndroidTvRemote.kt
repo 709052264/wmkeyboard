@@ -67,6 +67,132 @@ internal class AtvLink private constructor(
 }
 
 /**
+ * Pairing with an Android TV or Google TV, on port 6467, the "polo" protocol:
+ * ask to pair, agree on a six-character hexadecimal code shown on the TV,
+ * then prove it. The proof is SHA-256 over both RSA keys' modulus and
+ * exponent and the last four characters of the code; its first byte must
+ * equal the code's first two, which catches a mistyped code before the TV
+ * sees it.
+ *
+ * Messages (polo.proto): OuterMessage { 1 protocol_version, 2 status,
+ * 10 pairing_request, 11 pairing_request_ack, 20 options, 30 configuration,
+ * 31 configuration_ack, 40 secret, 41 secret_ack }.
+ */
+class AndroidTvPairing(private val context: Context, private val host: String) {
+
+    private var link: AtvLink? = null
+
+    /** Opens the link and walks to the point where the TV shows its code. */
+    suspend fun start() = withContext(Dispatchers.IO) {
+        close()
+        val opened = try {
+            AtvLink.open(context, host, PAIRING_PORT, pin = "", onSeen = {}, readTimeoutMs = READ_TIMEOUT_MS)
+        } catch (e: IOException) {
+            throw RemoteException(RemoteException.Reason.UNREACHABLE, cause = e)
+        }
+        link = opened
+        try {
+            opened.write(outer { message(10) { string(1, SERVICE_NAME); string(2, CLIENT_NAME) } })
+            expect(opened, 11)
+            opened.write(
+                outer {
+                    message(20) {
+                        message(1) { varint(1, ENCODING_HEX); varint(2, CODE_LENGTH) }
+                        varint(3, ROLE_INPUT)
+                    }
+                },
+            )
+            expect(opened, 20)
+            opened.write(
+                outer {
+                    message(30) {
+                        message(1) { varint(1, ENCODING_HEX); varint(2, CODE_LENGTH) }
+                        varint(2, ROLE_INPUT)
+                    }
+                },
+            )
+            expect(opened, 31)
+        } catch (e: IOException) {
+            close()
+            throw RemoteException(RemoteException.Reason.UNREACHABLE, cause = e)
+        } catch (e: RemoteException) {
+            close()
+            throw e
+        }
+    }
+
+    /**
+     * Sends the proof for [code]. Throws REFUSED for a code that cannot be the
+     * one on screen, or that the TV turned down.
+     */
+    suspend fun finish(code: String) = withContext(Dispatchers.IO) {
+        val opened = link ?: throw RemoteException(RemoteException.Reason.UNREACHABLE)
+        val clean = code.trim().uppercase()
+        if (clean.length != CODE_LENGTH.toInt() || clean.any { it !in HEX }) throw RemoteException(RemoteException.Reason.REFUSED, "code")
+        val server = opened.trust.seen?.publicKey as? RSAPublicKey ?: throw RemoteException(RemoteException.Reason.REFUSED, "server key")
+        val client = AtvIdentity.get(context).certificate.publicKey as? RSAPublicKey ?: throw RemoteException(RemoteException.Reason.REFUSED, "client key")
+        val secret = secret(client, server, clean)
+        if (secret[0] != clean.substring(0, 2).toInt(16).toByte()) throw RemoteException(RemoteException.Reason.REFUSED, "code")
+        try {
+            opened.write(outer { message(40) { bytes(1, secret) } })
+            expect(opened, 41)
+        } catch (e: IOException) {
+            throw RemoteException(RemoteException.Reason.UNREACHABLE, cause = e)
+        } finally {
+            close()
+        }
+    }
+
+    fun close() {
+        link?.close()
+        link = null
+    }
+
+    /** Reads the next message and checks it carries [field] with an OK status. */
+    private fun expect(opened: AtvLink, field: Int) {
+        val reply = opened.read() ?: throw IOException("closed")
+        val status = reply.long(2)
+        if (status != null && status != STATUS_OK) {
+            throw RemoteException(RemoteException.Reason.REFUSED, "status $status")
+        }
+        if (!reply.has(field)) throw RemoteException(RemoteException.Reason.REFUSED, "unexpected reply")
+    }
+
+    private fun outer(build: ProtoWriter.() -> Unit): ByteArray =
+        ProtoWriter().varint(1, PROTOCOL_VERSION).varint(2, STATUS_OK).apply(build).toByteArray()
+
+    companion object {
+        const val PAIRING_PORT = 6467
+        private const val SERVICE_NAME = "atvremote"
+        private const val PROTOCOL_VERSION = 2L
+        private const val STATUS_OK = 200L
+        private const val ENCODING_HEX = 3L
+        private const val CODE_LENGTH = 6L
+        private const val ROLE_INPUT = 1L
+        private const val READ_TIMEOUT_MS = 10_000
+        private const val HEX = "0123456789ABCDEF"
+
+        internal fun secret(client: RSAPublicKey, server: RSAPublicKey, code: String): ByteArray {
+            val digest = MessageDigest.getInstance("SHA-256")
+            digest.update(unsigned(client.modulus))
+            digest.update(unsigned(client.publicExponent))
+            digest.update(unsigned(server.modulus))
+            digest.update(unsigned(server.publicExponent))
+            digest.update(hexBytes(code.substring(2)))
+            return digest.digest()
+        }
+
+        /** Big-endian bytes without the sign byte Java adds. */
+        internal fun unsigned(value: BigInteger): ByteArray {
+            val bytes = value.toByteArray()
+            return if (bytes.size > 1 && bytes[0] == 0.toByte()) bytes.copyOfRange(1, bytes.size) else bytes
+        }
+
+        private fun hexBytes(hex: String): ByteArray = ByteArray(hex.length / 2) { i -> hex.substring(i * 2, i * 2 + 2).toInt(16).toByte() }
+    }
+}
+
+/**
  * The remote service on port 6466 once paired (remotemessage.proto):
  * RemoteMessage { 1 remote_configure, 2 remote_set_active, 8 ping_request,
  * 9 ping_response, 10 remote_key_inject, 40 remote_start }. The TV opens with

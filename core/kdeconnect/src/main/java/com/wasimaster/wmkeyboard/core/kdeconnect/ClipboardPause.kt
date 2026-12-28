@@ -21,6 +21,9 @@ object KdeClipboardPause {
     /** An end time that never comes. */
     const val FOREVER = Long.MAX_VALUE
 
+    /** The lengths offered, in minutes; 0 is until turned back on. */
+    val PRESET_MINUTES = listOf(15, 60, 0)
+
     /**
      * When sharing with [deviceId] comes back, or 0 if it is not paused. The
      * later of the device's own pause and the pause on all of them.
@@ -32,6 +35,13 @@ object KdeClipboardPause {
 
     fun isPaused(pauses: Map<String, Long>, deviceId: String, nowMs: Long): Boolean =
         pausedUntil(pauses, deviceId, nowMs) > 0L
+
+    /** When the pause on all computers ends, or 0 if there is none. */
+    fun allPausedUntil(pauses: Map<String, Long>, nowMs: Long): Long =
+        (pauses[ALL] ?: 0L).takeIf { it > nowMs } ?: 0L
+
+    /** The end time for a pause of [minutes] from [nowMs]; 0 or less is [FOREVER]. */
+    fun endFor(minutes: Int, nowMs: Long): Long = if (minutes <= 0) FOREVER else nowMs + minutes * 60_000L
 
     /**
      * [pauses] with [deviceId] (null: all computers) paused until [untilMs].

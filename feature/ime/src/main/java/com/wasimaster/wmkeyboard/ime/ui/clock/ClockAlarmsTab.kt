@@ -391,6 +391,29 @@ private fun onceLabel(at: Long, now: Long): String {
     )
 }
 
+/** Seven small letters, the ringing days lit; nothing for a one-off. */
+@Composable
+private fun DayDots(days: Int) {
+    val kb = LocalKbTheme.current
+    if (days == 0) return
+    val letters = remember { weekdayLetters() }
+    val description = daysDescription(days)
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+        modifier = Modifier.semantics { contentDescription = description },
+    ) {
+        for (i in 0 until 7) {
+            val on = Weekdays.has(days, i)
+            Text(
+                letters[i],
+                color = if (on) kb.accent else kb.secondaryText.copy(alpha = 0.45f),
+                fontSize = 11.sp,
+                fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
+            )
+        }
+    }
+}
+
 @Composable
 private fun daysDescription(days: Int): String = when (days) {
     Weekdays.ALL -> stringResource(R.string.ime_clock_every_day)

@@ -214,6 +214,25 @@ object OcrLanguages {
     fun mlKitRecognizer(language: LanguageDef): MlKitScript = mlKitScript(language) ?: MlKitScript.LATIN
 
     /**
+     * The languages the viewfinder's language chip steps through: one per
+     * distinct way of reading, so two languages that read with the same pack,
+     * or both with the same ML Kit recognizer, do not both appear. The panel
+     * shows the chip only with two or more. Empty under [OcrEngine.ONLINE],
+     * where the language makes no difference.
+     */
+    fun chipLanguages(
+        engine: OcrEngine,
+        enabled: List<LanguageDef>,
+        tesseractAvailable: Boolean,
+        onDisk: (String) -> Boolean = { false },
+    ): List<LanguageDef> {
+        // The online model reads any script, so the language changes nothing there.
+        if (engine == OcrEngine.ONLINE) return emptyList()
+        return enabled.filter { packFor(it) != null && readable(engine, it, tesseractAvailable, onDisk) }
+            .distinctBy { route(engine, it, tesseractAvailable, onDisk) }
+    }
+
+    /**
      * Whether anything in this build reads [language] under [engine]: always
      * online and wherever ML Kit is; without ML Kit (F-Droid's build) only a
      * pack, Paddle's or Tesseract's.

@@ -258,7 +258,7 @@ internal class FileManagerController(
         heldPreview?.let { showPreview(it.entry, it.index, it.count) }
         heldPreview = null
         // So a file nothing here draws can be met with the plugin that would.
-        scope.launch(Dispatchers.IO) { Unit }
+        scope.launch(Dispatchers.IO) { offers.refreshIfStale() }
     }
 
     fun onPanelClose() {
@@ -868,7 +868,7 @@ internal class FileManagerController(
             FilePickRequest.OcrPicture -> GalleryPickActivity.offerOcr(uris.first())
             FilePickRequest.DocPicture -> GalleryPickActivity.offerDoc(uris.first())
             FilePickRequest.CameraPicture -> GalleryPickActivity.offerCamera(uris.first())
-            is FilePickRequest.PluginFile -> Unit
+            is FilePickRequest.PluginFile -> com.wasimaster.wmkeyboard.ime.PluginFilePicks.deliver(uris.first())
         }
         close()
         host.takePicks()
@@ -1553,7 +1553,7 @@ internal class FileManagerController(
         if (plugins.isEmpty()) findOffer(entry)
         if (checking) findImport(entry) else importJob?.cancel()
         if (choice != PreviewChoice.BUILT_IN) {
-            Unit
+            runPlugin(entry, choice)
             return
         }
         loadBuiltIn(entry, kind, index, count)
@@ -1605,6 +1605,12 @@ internal class FileManagerController(
         if (!ImportableFiles.open(app, entry)) notice(FileNotice.Kind.NO_APP)
     }
 
+    private fun getPlugin() {
+        val offer = _state.value.preview?.offer ?: return
+        host.haptic()
+        if (!offers.open(offer)) notice(FileNotice.Kind.NO_APP)
+    }
+
     private fun dismissOffer() {
         val preview = _state.value.preview ?: return
         host.haptic()
@@ -1631,7 +1637,7 @@ internal class FileManagerController(
         if (key == PreviewChoice.BUILT_IN) {
             loadBuiltIn(preview.entry, preview.kind, preview.index, preview.count)
         } else {
-            Unit
+            runPlugin(preview.entry, key)
         }
     }
 
@@ -1902,7 +1908,7 @@ internal class FileManagerController(
             }
             is FileAction.Preview -> openPreview(action.entry)
             is FileAction.PreviewWith -> previewWith(action.key)
-            FileAction.GetPlugin -> Unit
+            FileAction.GetPlugin -> getPlugin()
             FileAction.DismissOffer -> dismissOffer()
             FileAction.Import -> importFile()
             FileAction.PreviewPicked -> _state.value.selection.singleOrNull()?.let { path ->

@@ -6313,6 +6313,14 @@ data class AiReplySettings(
 val AiStripIdleRange = 150L..1500L
 val AiStripComposingDelayRange = 100L..600L
 val AiStripTimeoutRange = 300L..5000L
+/**
+ * The strip's Creativity choices (#1048): the service's default, then three
+ * temperatures every service accepts.
+ */
+val AiStripTemperatures = listOf(-1f, 0.2f, 0.7f, 1.0f)
+
+const val AI_STRIP_SUGGEST_CHARS_MIN = 40
+const val AI_STRIP_SUGGEST_CHARS_MAX = 500
 
 /**
  * AI-tool settings, grouped rather than flat because [KeyboardSettings] sits against
@@ -7839,6 +7847,9 @@ data class CameraSettings(
 /** What [VoiceBarSettings.holdToTalkMs] may be set to. */
 val HoldToTalkRange = 200..1500
 
+/** What [VoiceBarSettings.silenceStopMs] may be set to when it is on; 0 is off. */
+val VoiceSilenceStopRange = 500..4000
+
 data class VoiceBarSettings(
     /**
      * Voice typing at all (#578). Off, every way into dictation is shut: the
@@ -8088,7 +8099,9 @@ data class VoiceBarSettings(
         const val MODE_PANEL = "panel"
         const val MODE_STRIP = "strip"
         const val MODE_BAR = "bar"
+        const val SNAP_LEFT = 0
         const val SNAP_CENTER = 1
+        const val SNAP_RIGHT = 2
 
         const val MIC_AUTO = "auto"
         const val MIC_PHONE = "phone"
@@ -13782,6 +13795,23 @@ private val voiceServerMapSerializer =
     MapSerializer(String.serializer(), MapSerializer(String.serializer(), String.serializer()))
 private val voiceServerKeySerializer = MapSerializer(String.serializer(), String.serializer())
 
+/** The per-language servers without their keys, as `{"lang": {"url": …, "path": …, "model": …}}`. */
+private fun encodeVoiceServerByLang(map: Map<String, VoiceServerOverride>): String =
+    Json.encodeToString(
+        voiceServerMapSerializer,
+        map.mapValues { (_, o) ->
+            buildMap {
+                if (o.url.isNotEmpty()) put("url", o.url)
+                if (o.path.isNotEmpty()) put("path", o.path)
+                if (o.model.isNotEmpty()) put("model", o.model)
+            }
+        },
+    )
+
+/** Only the per-language keys, as `{"lang": "key"}`; see VOICE_SERVER_KEY_BY_LANG. */
+private fun encodeVoiceServerKeyByLang(map: Map<String, VoiceServerOverride>): String =
+    Json.encodeToString(voiceServerKeySerializer, map.filterValues { it.key.isNotEmpty() }.mapValues { it.value.key })
+
 /** Null when neither half was ever written, so the default applies. */
 private fun decodeVoiceServerByLang(raw: String?, keysRaw: String?): Map<String, VoiceServerOverride>? {
     if (raw == null && keysRaw == null) return null
@@ -16167,6 +16197,7 @@ class SettingsRepository(private val context: Context) {
         private val AI_REPLY_IMAGE_MODE = stringPreferencesKey("ai_reply_image_mode")
         private val AI_REPLY_TIDY_UP = booleanPreferencesKey("ai_reply_tidy_up")
         private val AI_REPLY_KEEP_HISTORY = booleanPreferencesKey("ai_reply_keep_history")
+        private val AI_REPLY_CATCH_SCREENSHOTS = booleanPreferencesKey("ai_reply_catch_screenshots")
         private val AI_REPLY_STRIP_CHIP = booleanPreferencesKey("ai_reply_strip_chip")
         private val AI_MEMORY_ENABLED = booleanPreferencesKey("ai_memory_enabled")
         private val AI_MEMORY_CLOUD = booleanPreferencesKey("ai_memory_cloud")
@@ -19824,6 +19855,7 @@ class SettingsRepository(private val context: Context) {
     private fun encodeToolColors(map: Map<ToolbarTool, Long>): String =
         map.entries.joinToString(",") { (tool, color) -> "${tool.name}=%08X".format(color) }
 
+
     /**
      * Stored order, made complete: tools the saved CSV doesn't know (added in
      * a later version, or a corrupt entry dropped) rejoin at their default
@@ -20095,6 +20127,7 @@ class SettingsRepository(private val context: Context) {
     // ---- Home Assistant tool ----
 
     suspend fun setHaEnabled(value: Boolean) = editPrefs { it[HA_ENABLED] = value }
+    suspend fun setHaLifetime(value: HaLinkLifetime) = editPrefs { it[HA_LIFETIME] = value.name }
 
     /** Rewrites the favourites through [change], read and written in one edit so the keyboard and the app cannot drop each other's. */
     suspend fun updateHaFavourites(change: (List<String>) -> List<String>) = editPrefs { prefs ->
@@ -20109,7 +20142,16 @@ class SettingsRepository(private val context: Context) {
     }
 
     suspend fun setHaHiddenDomains(value: Set<String>) = editPrefs { if (value.isEmpty()) it.remove(HA_HIDDEN_DOMAINS) else it[HA_HIDDEN_DOMAINS] = value }
+    suspend fun setHaOpenOn(value: HaOpenOn) = editPrefs { it[HA_OPEN_ON] = value.name }
+    suspend fun setHaAreasAsTabs(value: Boolean) = editPrefs { it[HA_AREAS_AS_TABS] = value }
+    suspend fun setHaTileSize(value: HaTileSize) = editPrefs { it[HA_TILE_SIZE] = value.name }
+    suspend fun setHaConfirmRisky(value: Boolean) = editPrefs { it[HA_CONFIRM_RISKY] = value }
     suspend fun setHaInsertFormat(value: String) = editPrefs { it[HA_INSERT_FORMAT] = value }
+    suspend fun setHaAssistEnabled(value: Boolean) = editPrefs { it[HA_ASSIST_ENABLED] = value }
+    suspend fun setHaAssistAgent(value: String) = editPrefs { if (value.isBlank()) it.remove(HA_ASSIST_AGENT) else it[HA_ASSIST_AGENT] = value.trim() }
+    suspend fun setHaAssistFollowsLanguage(value: Boolean) = editPrefs { it[HA_ASSIST_LANGUAGE] = value }
+    suspend fun setHaCacheStates(value: Boolean) = editPrefs { it[HA_CACHE_STATES] = value }
+    suspend fun setHaSmartChip(value: Boolean) = editPrefs { it[HA_SMART_CHIP] = value }
     suspend fun setHaLastTab(value: String) = editPrefs { it[HA_LAST_TAB] = value }
 
     suspend fun setKdeEnabled(value: Boolean) = editPrefs { it[KDE_ENABLED] = value }
@@ -20429,11 +20471,17 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setLocationFormat(value: LocationFormat) = editPrefs { it[LOCATION_FORMAT] = value.id }
 
+    suspend fun setLocationMapLink(value: MapLink) = editPrefs { it[LOCATION_MAP_LINK] = value.id }
+
     suspend fun setLocationPrecision(value: LocationPrecision) = editPrefs { it[LOCATION_PRECISION] = value.id }
 
     suspend fun setLocationLookupAddress(value: Boolean) = editPrefs { it[LOCATION_LOOKUP_ADDRESS] = value }
 
     suspend fun setLocationLocateOnOpen(value: Boolean) = editPrefs { it[LOCATION_LOCATE_ON_OPEN] = value }
+
+    suspend fun setLocationTemplate(value: String) = editPrefs { it[LOCATION_TEMPLATE] = value }
+
+    suspend fun setLocationTileUrl(value: String) = editPrefs { it[LOCATION_TILE_URL] = value.trim() }
 
     // ---- The Music ID tool (see [MusicSettings]) ----
 
@@ -20447,6 +20495,9 @@ class SettingsRepository(private val context: Context) {
         editPrefs { it[MUSIC_CLIP_SECONDS] = value.coerceIn(MusicClip.MIN_SECONDS, MusicClip.MAX_SECONDS) }
 
     suspend fun setMusicKeepHistory(value: Boolean) = editPrefs { it[MUSIC_KEEP_HISTORY] = value }
+
+    suspend fun setMusicOpenLink(value: MusicLink?) =
+        editPrefs { if (value == null) it.remove(MUSIC_OPEN_LINK) else it[MUSIC_OPEN_LINK] = value.id }
 
     /**
      * Rewrites the saved places through [change], read and written in one
@@ -20522,12 +20573,19 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setCalendarHolidays(value: Boolean) = editPrefs { it[CALENDAR_HOLIDAYS] = value }
 
+    /** A two-letter country code, or blank for the phone's own region. */
+    suspend fun setCalendarHolidayCountry(code: String) =
+        editPrefs { it[CALENDAR_HOLIDAY_COUNTRY] = code.trim().uppercase(java.util.Locale.ROOT) }
+
     suspend fun setCalendarOtherHolidays(value: Boolean) = editPrefs { it[CALENDAR_OTHER_HOLIDAYS] = value }
 
     /** See [CalendarToolSettings.monthHolidays]. */
     suspend fun setCalendarMonthHolidays(value: Boolean) = editPrefs { it[CALENDAR_MONTH_HOLIDAYS] = value }
 
     suspend fun setCalendarOnThisDay(value: Boolean) = editPrefs { it[CALENDAR_ON_THIS_DAY] = value }
+
+    /** A language code, or blank for the phone's own language. */
+    suspend fun setCalendarOnThisDayLanguage(code: String) = editPrefs { it[CALENDAR_ON_THIS_DAY_LANGUAGE] = code }
 
     /**
      * The device's region, for the settings whose sensible default depends on
@@ -20660,6 +20718,11 @@ class SettingsRepository(private val context: Context) {
         it[VOICE_MIC_GAIN_DB] = value.coerceIn(VoiceBarSettings.MIC_GAIN_MIN_DB, VoiceBarSettings.MIC_GAIN_MAX_DB)
     }
 
+    suspend fun setVoiceMic(value: String) {
+        if (value !in VoiceBarSettings.MICS) return
+        editPrefs { it[VOICE_MIC] = value }
+    }
+
     suspend fun setVoiceMicSwitch(value: Boolean) =
         editPrefs { it[VOICE_MIC_SWITCH] = value }
 
@@ -20718,6 +20781,9 @@ class SettingsRepository(private val context: Context) {
     suspend fun setVoiceIncognitoOnDevice(value: Boolean) =
         editPrefs { it[VOICE_INCOGNITO_ON_DEVICE] = value }
 
+    suspend fun setVoiceBarActive(value: Boolean) =
+        editPrefs { it[VOICE_BAR_ACTIVE] = value }
+
     suspend fun setVoiceBarVertical(value: Boolean) =
         editPrefs { it[VOICE_BAR_VERTICAL] = value }
 
@@ -20728,6 +20794,20 @@ class SettingsRepository(private val context: Context) {
             it[VOICE_BAR_EDGE_RIGHT] = rightEdge
             it[VOICE_BAR_Y_BIAS] = yBias.coerceIn(0f, 1f)
             it[VOICE_BAR_DOCK_BIAS] = dockBias.coerceIn(0f, 1f)
+        }
+
+    /**
+     * An inline switch between the voice surfaces (the panel's and strip's
+     * collapse buttons, the bar's expand button): the mode, the bar's armed
+     * flag and the surface to return to move together, in one write, so a
+     * settings emission can never see half a switch.
+     */
+    suspend fun setVoiceSurface(mode: String, barActive: Boolean, returnMode: String? = null) =
+        editPrefs {
+            it[VOICE_UI_MODE] = mode
+            it[VOICE_BAR_ACTIVE] = barActive
+            it[VOICE_BAR_INLINE] = mode == VoiceBarSettings.MODE_BAR
+            if (returnMode != null) it[VOICE_UI_RETURN_MODE] = returnMode
         }
 
     suspend fun setVoiceContinuous(value: Boolean) =
@@ -20753,6 +20833,19 @@ class SettingsRepository(private val context: Context) {
     suspend fun setWhisperModelId(value: String) =
         editPrefs { it[WHISPER_MODEL_ID] = value }
 
+    /**
+     * Pins [languageId] to a Whisper model, or drops the entry when [modelId] is
+     * blank so that language goes back to being resolved automatically.
+     */
+    suspend fun setWhisperModelForLanguage(languageId: String, modelId: String) =
+        editPrefs { prefs ->
+            val current = prefs[WHISPER_MODEL_BY_LANG]?.let { decodeWhisperModelByLang(it) }.orEmpty()
+            val next =
+                if (modelId.isBlank()) current - languageId else current + (languageId to modelId)
+            if (next == current) return@editPrefs
+            prefs[WHISPER_MODEL_BY_LANG] = encodeWhisperModelByLang(next)
+        }
+
     /** Drops every language pinned to [modelId] — used when that model is deleted. */
     suspend fun clearWhisperModelAssignments(modelId: String) =
         editPrefs { prefs ->
@@ -20765,17 +20858,29 @@ class SettingsRepository(private val context: Context) {
     suspend fun setWhisperTranslate(value: Boolean) =
         editPrefs { it[WHISPER_TRANSLATE] = value }
 
+    suspend fun setWhisperCompute(value: String) =
+        editPrefs { it[WHISPER_COMPUTE] = value }
+
     suspend fun setVoiceDenoise(value: String) =
         editPrefs {
             it[VOICE_DENOISE_LEVEL] = value
             it.remove(VOICE_DENOISE)
         }
 
+    suspend fun setVoiceVad(value: String) =
+        editPrefs { it[VOICE_VAD] = value }
+
+    suspend fun setVoiceVadThreshold(value: Float) =
+        editPrefs { it[VOICE_VAD_THRESHOLD] = value.coerceIn(VoiceVad.THRESHOLD_RANGE) }
+
     suspend fun setVoiceSmartTurn(value: Boolean) =
         editPrefs { it[VOICE_SMART_TURN] = value }
 
     suspend fun setVoiceSmartTurnConservative(value: Boolean) =
         editPrefs { it[VOICE_SMART_TURN_CONSERVATIVE] = value }
+
+    suspend fun setVoiceVadGraceMs(value: Int) =
+        editPrefs { it[VOICE_VAD_GRACE_MS] = value.coerceIn(VoiceVad.GRACE_RANGE_MS) }
 
     suspend fun setVoiceAsr4AllTier(value: String) =
         editPrefs { it[VOICE_ASR4ALL_TIER] = value }
@@ -20798,6 +20903,25 @@ class SettingsRepository(private val context: Context) {
     suspend fun setVoiceServerPath(value: String) =
         editPrefs { it[VOICE_SERVER_PATH] = value.trim() }
 
+    /**
+     * Gives [languageId] its own model or server (#389), or drops the entry
+     * when [value] is empty so the language goes back to the main server.
+     */
+    suspend fun setVoiceServerForLanguage(languageId: String, value: VoiceServerOverride) =
+        editPrefs { prefs ->
+            val current = decodeVoiceServerByLang(prefs[VOICE_SERVER_BY_LANG], prefs[VOICE_SERVER_KEY_BY_LANG])
+                .orEmpty()
+            val clean = VoiceServerOverride(
+                url = value.url.trim().trimEnd('/'),
+                path = value.path.trim(),
+                model = value.model.trim(),
+                key = value.key.trim(),
+            )
+            val next = if (clean.isEmpty()) current - languageId else current + (languageId to clean)
+            prefs[VOICE_SERVER_BY_LANG] = encodeVoiceServerByLang(next)
+            prefs[VOICE_SERVER_KEY_BY_LANG] = encodeVoiceServerKeyByLang(next)
+        }
+
     suspend fun setVoiceServerSendLanguage(value: Boolean) =
         editPrefs { it[VOICE_SERVER_SEND_LANGUAGE] = value }
 
@@ -20809,6 +20933,10 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setVoiceServerPrompt(value: String) =
         editPrefs { it[VOICE_SERVER_PROMPT] = value }
+
+    /** [ids] in the order picked; an empty list goes back to following the keyboard (#416). */
+    suspend fun setVoiceLanguages(ids: List<String>) =
+        editPrefs { it[VOICE_LANGUAGES] = ids.distinct().joinToString(",") }
 
     suspend fun setCameraPreferFront(value: Boolean) =
         editPrefs { it[CAMERA_PREFER_FRONT] = value }
@@ -21115,6 +21243,12 @@ class SettingsRepository(private val context: Context) {
         it[VOCAB_TTS_PITCH] = value.coerceIn(VocabularySettings.MIN_TTS, VocabularySettings.MAX_TTS)
     }
 
+    suspend fun setVocabCardFields(value: String) = editPrefs { it[VOCAB_CARD_FIELDS] = value }
+
+    suspend fun setVocabTranslationLangs(value: String) = editPrefs { it[VOCAB_TRANSLATION_LANGS] = value }
+
+    suspend fun setNotesSort(value: NoteSort) = editPrefs { it[NOTES_SORT] = value.name }
+
     suspend fun setNotesPreviewLines(value: Int) =
         editPrefs { it[NOTES_PREVIEW_LINES] = value.coerceIn(NotesSettings.MIN_PREVIEW_LINES, NotesSettings.MAX_PREVIEW_LINES) }
 
@@ -21124,6 +21258,12 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setNotesPanelLayout(value: NotesPanelLayout) = editPrefs { it[NOTES_PANEL_LAYOUT] = value.name }
 
+    suspend fun setNotesSaveSelectionAppends(value: Boolean) = editPrefs { it[NOTES_SAVE_SELECTION_APPENDS] = value }
+
+    /** Days a trashed note waits; 0 keeps it until the user deletes it. */
+    suspend fun setNotesTrashDays(value: Int) =
+        editPrefs { it[NOTES_TRASH_DAYS] = value.coerceIn(0, NotesSettings.MAX_TRASH_DAYS) }
+
     suspend fun setNotesKeepToolbar(value: Boolean) = editPrefs { it[NOTES_KEEP_TOOLBAR] = value }
     suspend fun setNotesTapInserts(value: Boolean) = editPrefs { it[NOTES_TAP_INSERTS] = value }
     suspend fun setNotesEditor(value: NoteEditorKind) = editPrefs { it[NOTES_EDITOR] = value.name }
@@ -21132,13 +21272,47 @@ class SettingsRepository(private val context: Context) {
     suspend fun setNotesStickyHeadings(value: NoteStickyHeadings) = editPrefs { it[NOTES_STICKY_HEADINGS] = value.name }
 
     /**
+     * One change to the notes assistant's settings (#1293), applied to what
+     * is stored, so two quick toggles cannot undo each other. Only the keys
+     * that changed are written.
+     */
+    suspend fun updateNotesAssist(change: (NotesAssistSettings) -> NotesAssistSettings) = editPrefs { p ->
+        val defaults = storedDefaults.notes.assist
+        val old = NotesAssistSettings(
+            enabled = p[NOTES_ASSIST] ?: defaults.enabled,
+            headings = p[NOTES_ASSIST_HEADINGS] ?: defaults.headings,
+            summaries = p[NOTES_ASSIST_SUMMARIES] ?: defaults.summaries,
+            summaryWords = p[NOTES_ASSIST_SUMMARY_WORDS] ?: defaults.summaryWords,
+            highlights = p[NOTES_ASSIST_HIGHLIGHTS] ?: defaults.highlights,
+            reminders = p[NOTES_ASSIST_REMINDERS] ?: defaults.reminders,
+            related = p[NOTES_ASSIST_RELATED] ?: defaults.related,
+            decks = p[NOTES_ASSIST_DECKS] ?: defaults.decks,
+            organise = p[NOTES_ASSIST_ORGANISE] ?: defaults.organise,
+            tags = p[NOTES_ASSIST_TAGS] ?: defaults.tags,
+        )
+        val new = change(old)
+        if (new.enabled != old.enabled) p[NOTES_ASSIST] = new.enabled
+        if (new.headings != old.headings) p[NOTES_ASSIST_HEADINGS] = new.headings
+        if (new.summaries != old.summaries) p[NOTES_ASSIST_SUMMARIES] = new.summaries
+        if (new.summaryWords != old.summaryWords) {
+            p[NOTES_ASSIST_SUMMARY_WORDS] = new.summaryWords.coerceIn(NotesAssistSettings.MIN_SUMMARY_WORDS, NotesAssistSettings.MAX_SUMMARY_WORDS)
+        }
+        if (new.highlights != old.highlights) p[NOTES_ASSIST_HIGHLIGHTS] = new.highlights
+        if (new.reminders != old.reminders) p[NOTES_ASSIST_REMINDERS] = new.reminders
+        if (new.related != old.related) p[NOTES_ASSIST_RELATED] = new.related
+        if (new.decks != old.decks) p[NOTES_ASSIST_DECKS] = new.decks
+        if (new.organise != old.organise) p[NOTES_ASSIST_ORGANISE] = new.organise
+        if (new.tags != old.tags) p[NOTES_ASSIST_TAGS] = new.tags
+    }
+
+    /**
      * One change to the gallery tool's settings (#708), applied to what is
      * stored rather than to the caller's copy, so two quick changes cannot
      * undo each other. Only the keys that changed are written.
      */
     suspend fun updateGallery(change: (GallerySettings) -> GallerySettings) = editPrefs { p ->
         val old = GalleryPrefs.read(p, storedDefaults.gallery)
-        Unit
+        GalleryPrefs.write(p, old, change(old))
     }
 
     /** One change to the scanner's Paperless settings (#1198); see [updateGallery]. */
@@ -21155,13 +21329,13 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun updateSend(change: (SendSettings) -> SendSettings) = editPrefs { p ->
         val old = SendPrefs.read(p, storedDefaults.send)
-        Unit
+        SendPrefs.write(p, old, change(old))
     }
 
     /** One change to the Look up card's settings (#765); see [updateGallery]. */
     suspend fun updateLookup(change: (LookupSettings) -> LookupSettings) = editPrefs { p ->
         val old = LookupPrefs.read(p, storedDefaults.lookup)
-        Unit
+        LookupPrefs.write(p, old, change(old))
     }
 
     /** One change to search by meaning's settings; see [updateGallery]. */
@@ -21187,11 +21361,11 @@ class SettingsRepository(private val context: Context) {
     /** One change to the To-do tool's settings (#920); see [updateGallery]. */
     suspend fun updateTodo(change: (TodoSettings) -> TodoSettings) = editPrefs { p ->
         val old = TodoPrefs.read(p, storedDefaults.todo)
-        Unit
+        TodoPrefs.write(p, old, change(old))
     }
 
     /** tasks.json was rewritten under the keyboard; the [bumpNotesVersion] contract. */
-    suspend fun bumpTodoVersion() = editPrefs { Unit }
+    suspend fun bumpTodoVersion() = editPrefs { TodoPrefs.bumpVersion(it) }
 
     suspend fun setNumpadCalculatorLayout(value: Boolean) =
         editPrefs {
@@ -21351,6 +21525,10 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setDictionaryTranslations(value: Boolean) =
         editPrefs { it[DICTIONARY_TRANSLATIONS] = value }
+
+    /** Comma-separated Wiktionary codes; "" follows the keyboard languages. */
+    suspend fun setDictionaryTranslationLangs(value: String) =
+        editPrefs { it[DICTIONARY_TRANSLATION_LANGS] = value }
 
     /** Replaces the Dictionary tool's sources, order and switches together. */
     suspend fun setDictionarySources(value: List<DictionarySourceChoice>) =
@@ -22976,10 +23154,29 @@ class SettingsRepository(private val context: Context) {
         )
     }
 
+    /**
+     * Writes down what [summonButtonFrom] reads off #697's AI button keys, and
+     * drops those keys, so the first change made to the floating button lands
+     * on the one button rather than on a reading of the old two.
+     */
+    private fun foldLegacyAiButton(prefs: MutablePreferences) {
+        if (prefs[AI_BUTTON] == null) return
+        val aiOnly = prefs[AI_BUTTON] == true && prefs[SUMMON_BUTTON] != true && prefs[FLOATING_BUTTON_TAP] == null
+        if (aiOnly) {
+            prefs[SUMMON_BUTTON] = true
+            prefs[FLOATING_BUTTON_TAP] = FloatingAction.AskAi.token
+            prefs[AI_BUTTON_X]?.let { prefs[SUMMON_BUTTON_X] = it }
+            prefs[AI_BUTTON_Y]?.let { prefs[SUMMON_BUTTON_Y] = it }
+        }
+        prefs.remove(AI_BUTTON)
+        prefs.remove(AI_BUTTON_X)
+        prefs.remove(AI_BUTTON_Y)
+    }
+
     /** Every write to the floating button goes through here; see [foldLegacyAiButton]. */
     private suspend fun editFloatingButton(transform: (MutablePreferences) -> Unit) =
         editPrefs {
-            Unit
+            foldLegacyAiButton(it)
             transform(it)
         }
 
@@ -26570,6 +26767,12 @@ class SettingsRepository(private val context: Context) {
     suspend fun setSnippetPanelStays(value: Boolean) =
         editPrefs { it[SNIPPET_PANEL_STAYS] = value }
 
+    suspend fun setSnippetsInSecureFields(value: Boolean) =
+        editPrefs { it[SNIPPETS_IN_SECURE_FIELDS] = value }
+
+    suspend fun setSnippetEscape(value: String) =
+        editPrefs { it[SNIPPET_ESCAPE] = value.take(1) }
+
     suspend fun setSystemSmartReplies(value: Boolean) =
         editPrefs { it[SYSTEM_SMART_REPLIES] = value }
 
@@ -26848,6 +27051,12 @@ class SettingsRepository(private val context: Context) {
         editPrefs { it[VOICE_END_AFTER_SILENCE_S] = seconds }
     }
 
+    /** 0 turns the pause off; anything else is held to [VoiceSilenceStopRange]. */
+    suspend fun setVoiceSilenceStopMs(value: Int) = editPrefs {
+        it[VOICE_SILENCE_STOP_MS] =
+            if (value <= 0) 0 else value.coerceIn(VoiceSilenceStopRange.first, VoiceSilenceStopRange.last)
+    }
+
     suspend fun setAiKeepChats(value: Boolean) = editPrefs { it[AI_KEEP_CHATS] = value }
 
     suspend fun setAiChatEnterSends(value: Boolean) =
@@ -26873,6 +27082,9 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setAiStripSuggest(value: Boolean) = editPrefs { it[AI_STRIP_SUGGEST] = value }
 
+    suspend fun setAiStripSuggestChars(value: Int) =
+        editPrefs { it[AI_STRIP_SUGGEST_CHARS] = value.coerceIn(AI_STRIP_SUGGEST_CHARS_MIN, AI_STRIP_SUGGEST_CHARS_MAX) }
+
     suspend fun setAiStripSuggestComposing(value: Boolean) =
         editPrefs { it[AI_STRIP_SUGGEST_COMPOSING] = value }
 
@@ -26888,12 +27100,47 @@ class SettingsRepository(private val context: Context) {
     suspend fun setAiStripSuggestChat(value: Boolean) =
         editPrefs { it[AI_STRIP_SUGGEST_CHAT] = value }
 
+    suspend fun setAiStripSuggestIdle(value: Long) =
+        editPrefs { it[AI_STRIP_SUGGEST_IDLE] = value.coerceIn(AiStripIdleRange) }
+
+    suspend fun setAiStripSuggestComposingDelay(value: Long) =
+        editPrefs { it[AI_STRIP_SUGGEST_COMPOSING_DELAY] = value.coerceIn(AiStripComposingDelayRange) }
+
+    suspend fun setAiStripSuggestTimeout(value: Long) =
+        editPrefs { it[AI_STRIP_SUGGEST_TIMEOUT] = value.coerceIn(AiStripTimeoutRange) }
+
+    suspend fun setAiStripSuggestComposingTimeout(value: Long) =
+        editPrefs { it[AI_STRIP_SUGGEST_COMPOSING_TIMEOUT] = value.coerceIn(AiStripTimeoutRange) }
+
     suspend fun setAiStripSuggestOnlyUnsure(value: Boolean) =
         editPrefs { it[AI_STRIP_SUGGEST_ONLY_UNSURE] = value }
+
+    /** Below zero leaves the temperature to the service. */
+    suspend fun setAiStripSuggestTemperature(value: Float) =
+        editPrefs { if (value < 0f) it.remove(AI_STRIP_SUGGEST_TEMPERATURE) else it[AI_STRIP_SUGGEST_TEMPERATURE] = value }
+
+    suspend fun setAiStripSuggestPrompt(value: String) =
+        editPrefs { if (value.isBlank()) it.remove(AI_STRIP_SUGGEST_PROMPT) else it[AI_STRIP_SUGGEST_PROMPT] = value }
+
+    /** Turns [stripSuggest][AiSettings.stripSuggest] off (or back on) in one keyboard language. */
+    suspend fun setAiStripSuggestLanguage(tag: String, on: Boolean) =
+        editPrefs { prefs ->
+            val current = prefs[AI_STRIP_SUGGEST_OFF_LANGUAGES].orEmpty()
+            val next = if (on) current - tag else current + tag
+            if (next.isEmpty()) prefs.remove(AI_STRIP_SUGGEST_OFF_LANGUAGES) else prefs[AI_STRIP_SUGGEST_OFF_LANGUAGES] = next
+        }
+
+    /** The AI providers row the strip asks, by key; blank for the AI tool's own. */
+    suspend fun setAiStripSuggestProvider(key: String) =
+        editPrefs { if (key.isBlank()) it.remove(AI_STRIP_SUGGEST_PROVIDER) else it[AI_STRIP_SUGGEST_PROVIDER] = key }
 
     /** [AiSettings.voiceTidyProvider]; blank for the AI tool's own. */
     suspend fun setAiVoiceTidyProvider(key: String) =
         editPrefs { if (key.isBlank()) it.remove(AI_VOICE_TIDY_PROVIDER) else it[AI_VOICE_TIDY_PROVIDER] = key }
+
+    /** The model that looks at pictures for one that cannot, by its choice key; blank for none. */
+    suspend fun setAiPictureDescriber(key: String) =
+        editPrefs { if (key.isBlank()) it.remove(AI_PICTURE_DESCRIBER) else it[AI_PICTURE_DESCRIBER] = key }
 
     suspend fun setAiStripSuggestWordOnly(value: Boolean) =
         editPrefs { it[AI_STRIP_SUGGEST_WORD_ONLY] = value }
@@ -26907,8 +27154,14 @@ class SettingsRepository(private val context: Context) {
     suspend fun setAiReplyEmoji(value: ReplyEmoji) =
         editPrefs { it[AI_REPLY_EMOJI] = value.name }
 
+    suspend fun setAiReplyPersona(value: String) =
+        editPrefs { it[AI_REPLY_PERSONA] = value.take(600) }
+
     suspend fun setAiReplyContextChars(value: Int) =
         editPrefs { it[AI_REPLY_CONTEXT_CHARS] = value.coerceIn(300, 8_000) }
+
+    suspend fun setAiReplyLanguage(value: String) =
+        editPrefs { it[AI_REPLY_LANGUAGE] = value.take(60) }
 
     suspend fun setAiReplyImageMode(value: ReplyImageMode) =
         editPrefs { it[AI_REPLY_IMAGE_MODE] = value.name }
@@ -26917,6 +27170,9 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setAiReplyKeepHistory(value: Boolean) =
         editPrefs { it[AI_REPLY_KEEP_HISTORY] = value }
+
+    suspend fun setAiReplyCatchScreenshots(value: Boolean) =
+        editPrefs { it[AI_REPLY_CATCH_SCREENSHOTS] = value }
 
     suspend fun setAiReplyStripChip(value: Boolean) =
         editPrefs { it[AI_REPLY_STRIP_CHIP] = value }
@@ -26947,6 +27203,28 @@ class SettingsRepository(private val context: Context) {
             prefs[AI_TOOL_POLICIES] = McpServerCodec.encodePolicies(current + (tool to policy))
         }
 
+    /**
+     * Saves one MCP server (#573), replacing the one with the same id, and its
+     * headers when [headers] is given. A new server goes at the end.
+     */
+    suspend fun upsertMcpServer(server: McpServerSpec, headers: List<McpHeader>? = null) =
+        editPrefs { prefs ->
+            val current = McpServerCodec.decodeServers(prefs[AI_MCP_SERVERS].orEmpty())
+            val at = current.indexOfFirst { it.id == server.id }
+            val next = if (at < 0) current + server else current.toMutableList().also { it[at] = server }
+            prefs[AI_MCP_SERVERS] = McpServerCodec.encodeServers(next)
+            if (headers != null) writeMcpHeaders(prefs, server.id, headers)
+        }
+
+    /** Drops one MCP server and the headers that went with it. */
+    suspend fun deleteMcpServer(id: String) =
+        editPrefs { prefs ->
+            val current = McpServerCodec.decodeServers(prefs[AI_MCP_SERVERS].orEmpty())
+            prefs[AI_MCP_SERVERS] = McpServerCodec.encodeServers(current.filter { it.id != id })
+            writeMcpHeaders(prefs, id, emptyList())
+            writeMcpAuth(prefs, id, null)
+        }
+
     /** Keeps (or with null, forgets) the OAuth sign-in to one MCP server. */
     suspend fun setMcpAuth(id: String, auth: McpAuthState?) =
         editPrefs { prefs -> writeMcpAuth(prefs, id, auth) }
@@ -26964,12 +27242,40 @@ class SettingsRepository(private val context: Context) {
     suspend fun setMcpToolPolicy(id: String, tool: String, policy: McpToolPolicy) =
         editMcpServer(id) { it.copy(toolPolicies = it.toolPolicies + (tool to policy)) }
 
+    suspend fun setMcpHeaders(id: String, headers: List<McpHeader>) =
+        editPrefs { prefs -> writeMcpHeaders(prefs, id, headers) }
+
+    /**
+     * Replaces the extra headers sent to one AI provider (#648). Rows with no
+     * name are dropped, and an empty list removes the provider's entry.
+     */
+    suspend fun setAiProviderHeaders(provider: AiProvider, headers: List<McpHeader>) =
+        editPrefs { prefs ->
+            val kept = headers.filter { it.name.isNotBlank() }
+                .map { McpHeader(it.name.trim(), it.value.trim()) }
+            val all = McpServerCodec.decodeHeaders(prefs[AI_PROVIDER_HEADERS].orEmpty()) - provider.name
+            val next = if (kept.isEmpty()) all else all + (provider.name to kept)
+            if (next.isEmpty()) {
+                prefs.remove(AI_PROVIDER_HEADERS)
+            } else {
+                prefs[AI_PROVIDER_HEADERS] = McpServerCodec.encodeHeaders(next)
+            }
+        }
+
     private suspend fun editMcpServer(id: String, change: (McpServerSpec) -> McpServerSpec) =
         editPrefs { prefs ->
             val current = McpServerCodec.decodeServers(prefs[AI_MCP_SERVERS].orEmpty())
             if (current.none { it.id == id }) return@editPrefs
             prefs[AI_MCP_SERVERS] = McpServerCodec.encodeServers(current.map { if (it.id == id) change(it) else it })
         }
+
+    private fun writeMcpHeaders(prefs: MutablePreferences, id: String, headers: List<McpHeader>) {
+        val kept = headers.filter { it.name.isNotBlank() }
+            .map { McpHeader(it.name.trim(), it.value.trim()) }
+        val all = McpServerCodec.decodeHeaders(prefs[AI_MCP_HEADERS].orEmpty()) - id
+        val next = if (kept.isEmpty()) all else all + (id to kept)
+        if (next.isEmpty()) prefs.remove(AI_MCP_HEADERS) else prefs[AI_MCP_HEADERS] = McpServerCodec.encodeHeaders(next)
+    }
 
     suspend fun setShiftCapsLockMs(value: Int) =
         editPrefs { it[SHIFT_CAPS_LOCK_MS] = value.coerceIn(ShiftCapsLockMsRange.first, ShiftCapsLockMsRange.last) }
@@ -30286,6 +30592,19 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setDynStickersAutoRefresh(value: Boolean) = editPrefs { it[DYNSTICKER_AUTO_REFRESH] = value }
 
+    suspend fun setDynStickerFeeds(value: List<DynStickerFeed>) =
+        editPrefs { it[DYNSTICKER_FEEDS] = encodeDynStickerFeeds(value) }
+
+    /** Replaces the feed with [feed]'s id, keeping the list's order; adds it when new. */
+    /** Writes back a refreshed [feed]; one removed while it refreshed stays removed. */
+    suspend fun updateDynStickerFeed(feed: DynStickerFeed) = editPrefs { prefs ->
+        val list = decodeDynStickerFeeds(prefs[DYNSTICKER_FEEDS])
+        if (list.any { it.id == feed.id }) {
+            // Its switch is the user's: flipped while it refreshed, it stays flipped.
+            prefs[DYNSTICKER_FEEDS] = encodeDynStickerFeeds(list.map { if (it.id == feed.id) feed.copy(enabled = it.enabled) else it })
+        }
+    }
+
     suspend fun setGifPerRow(value: Int) =
         editPrefs { it[GIF_PER_ROW] = value.coerceIn(MediaPerRowRange) }
 
@@ -30762,11 +31081,11 @@ class SettingsRepository(private val context: Context) {
 
     /** @see SmartChipSettings.noteLineExtras */
     suspend fun setSmartChipNoteLineExtras(value: Set<NoteLineExtra>) =
-        editPrefs { Unit }
+        editPrefs { NoteLinePrefs.setExtras(it, value) }
 
     /** @see SmartChipSettings.noteLineClipsInIncognito */
     suspend fun setSmartChipNoteLineClipsInIncognito(value: Boolean) =
-        editPrefs { Unit }
+        editPrefs { NoteLineIncognitoPrefs.setClips(it, value) }
 
     /** @see SmartChipSettings.twoForSums */
     suspend fun setSmartChipTwoForSums(value: Boolean) =
@@ -31081,6 +31400,15 @@ class SettingsRepository(private val context: Context) {
             }
         }
 
+    /** Wipes the personal bests, the score history and the badges. */
+    suspend fun clearTypingStats() =
+        editPrefs {
+            it[TT_BESTS] = ""
+            it[TT_HISTORY] = ""
+            it[TT_COMPLETED] = 0
+            it[TT_ACHIEVEMENTS] = ""
+        }
+
     suspend fun setQrSizePx(value: Int) =
         editPrefs { it[QR_SIZE_PX] = value.coerceIn(256, 2048) }
 
@@ -31177,6 +31505,16 @@ class SettingsRepository(private val context: Context) {
     suspend fun setAiCompatibleModel(value: String) =
         editPrefs { it[AI_COMPATIBLE_MODEL] = value.trim() }
 
+    /** `0` keeps the ceiling out of the request; see [AiSettings.maxTokens]. */
+    suspend fun setAiMaxTokens(value: Int) =
+        editPrefs { it[AI_MAX_TOKENS] = if (value <= 0) 0 else value.coerceIn(64, 262_144) }
+
+    /** `0` leaves the window to the model; see [AiSettings.localContextTokens]. */
+    suspend fun setAiLocalContextTokens(value: Int) =
+        editPrefs {
+            it[AI_LOCAL_CONTEXT_TOKENS] = if (value <= 0) 0 else value.coerceIn(512, 32_768)
+        }
+
     suspend fun setAiTranslateTo(value: String) =
         editPrefs { it[AI_TRANSLATE_TO] = value.trim() }
 
@@ -31192,7 +31530,7 @@ class SettingsRepository(private val context: Context) {
             prefs[AI_CUSTOM_ACTIONS] = AiActionCodec.encodeList(next)
             // The old key for this action, if any, would otherwise be folded
             // back in on the next read and undo the edit.
-            Unit
+            clearLegacyAiPrompt(prefs, action.id)
         }
 
     /**
@@ -31207,7 +31545,7 @@ class SettingsRepository(private val context: Context) {
         editPrefs { prefs ->
             val current = AiActionCodec.decodeList(prefs[AI_CUSTOM_ACTIONS].orEmpty())
             prefs[AI_CUSTOM_ACTIONS] = AiActionCodec.encodeList(current.filter { it.id != id })
-            Unit
+            clearLegacyAiPrompt(prefs, id)
             if (BuiltInAiActions.isBuiltIn(id) || BuiltInAiReplyTones.isBuiltIn(id)) return@editPrefs
             val order = AiActionCodec.decodeIds(prefs[AI_ACTION_ORDER].orEmpty())
             if (id in order) prefs[AI_ACTION_ORDER] = AiActionCodec.encodeIds(order - id)
@@ -31248,6 +31586,12 @@ class SettingsRepository(private val context: Context) {
     suspend fun setAiLocalModelId(value: String) =
         editPrefs { it[AI_LOCAL_MODEL_ID] = value }
 
+    suspend fun setAiLocalBackend(value: LocalLlmBackend) =
+        editPrefs { it[AI_LOCAL_BACKEND] = value.name }
+
+    suspend fun setHfToken(value: String) =
+        editPrefs { it[HF_TOKEN] = value.trim() }
+
     suspend fun setAiShowThinking(value: Boolean) =
         editPrefs { it[AI_SHOW_THINKING] = value }
 
@@ -31275,6 +31619,11 @@ class SettingsRepository(private val context: Context) {
     suspend fun setAiHistoryEnabled(value: Boolean) =
         editPrefs { it[AI_HISTORY_ENABLED] = value }
 
+    suspend fun setAiHistoryMax(value: Int) =
+        editPrefs {
+            it[AI_HISTORY_MAX] =
+                value.coerceIn(AiHistoryStore.MIN_MAX_ITEMS, AiHistoryStore.MAX_ITEMS_CEILING)
+        }
 }
 
 /**

@@ -564,6 +564,34 @@ object AiClient {
     }
 
     /**
+     * The cloud/server providers that are ready to use right now — the AI
+     * panel's model picker only offers these. ON_DEVICE is excluded: its
+     * choices are per-model and need file checks the caller owns.
+     */
+    fun configuredRemoteProviders(settings: AiSettings): List<AiProvider> =
+        AiProvider.displayOrder.filter { provider ->
+            when (provider) {
+                AiProvider.ANTHROPIC -> settings.anthropicKey.isNotBlank()
+                AiProvider.OPENAI -> settings.openAiKey.isNotBlank()
+                AiProvider.GEMINI -> settings.geminiKey.isNotBlank()
+                AiProvider.OLLAMA -> settings.ollamaUrl.isNotBlank()
+                AiProvider.LM_STUDIO -> settings.lmStudioUrl.isNotBlank()
+                AiProvider.XAI -> settings.xaiKey.isNotBlank()
+                AiProvider.DEEPSEEK -> settings.deepSeekKey.isNotBlank()
+                // The web search key counts only once Brave is the chosen
+                // provider. Otherwise everyone with their own search key would
+                // find a Brave chip in the pickers they never asked for, and a
+                // key with only the Search plan cannot answer anyway.
+                AiProvider.BRAVE -> settings.braveKey.isNotBlank() ||
+                    (settings.provider == AiProvider.BRAVE && settings.braveSearchKey.isNotBlank())
+                AiProvider.OPENAI_COMPATIBLE ->
+                    settings.compatibleUrl.isNotBlank() && settings.compatibleModel.isNotBlank()
+                AiProvider.PRIVATEMODE -> settings.privatemodeKey.isNotBlank() || settings.privatemodeProxyUrl.isNotBlank()
+                AiProvider.ON_DEVICE -> false
+            }
+        }
+
+    /**
      * Whether this provider has real function calling, as opposed to being
      * told about tools in prose (#470).
      *

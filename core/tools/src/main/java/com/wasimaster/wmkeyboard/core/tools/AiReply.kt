@@ -98,6 +98,18 @@ data class ReplyContext(
          */
         const val MIN_TRANSCRIPT = 200
 
+        /**
+         * Lines read off a screenshot, as a starting guess at who said what.
+         *
+         * OCR loses the thing that actually says it — which side of the screen
+         * a bubble sits on — so everything starts as theirs and the user flips
+         * what is not. Deliberately not guessed at from the wording: a wrong
+         * guess is harder to spot than an honest default, because the labels
+         * only show once the user looks at them.
+         */
+        fun fromOcrLines(lines: List<String>, source: ReplySource = ReplySource.SCREENSHOT): ReplyContext =
+            ReplyContext(lines.filter { it.isNotBlank() }.map { ReplyTurn(fromMe = false, text = it) }, source)
+
         /** A single pasted or typed message, with no attribution to work out. */
         fun single(text: String, source: ReplySource): ReplyContext =
             ReplyContext(listOf(ReplyTurn(fromMe = false, text = text)), source)
@@ -154,6 +166,24 @@ enum class ReplyImageMode {
      */
     DESCRIBE,
 }
+
+/**
+ * The knobs a drafted reply is written to, gathered so the prompt builder takes
+ * one argument rather than six and so `:core:tools` keeps knowing nothing about
+ * the settings module.
+ *
+ * [language] blank means the reply follows the conversation — which is the only
+ * right default on a keyboard where somebody types Banglish to one person and
+ * English to another, and where the keyboard's own locale says nothing about
+ * either.
+ */
+data class ReplyStyle(
+    val count: Int = 3,
+    val length: ReplyLength = ReplyLength.MEDIUM,
+    val emoji: ReplyEmoji = ReplyEmoji.MATCH,
+    val persona: String = "",
+    val language: String = "",
+)
 
 /**
  * The tones that ship with the reply tool.
@@ -310,6 +340,119 @@ object BuiltInAiReplyTones {
     }
 
     val defaultOrder: List<String> = tones.map { it.id }
+}
+
+/**
+ * Pulls the separate replies out of one response.
+ *
+ * Asking for several answers in one request is the only affordable way to do
+ * it — three requests cost three times as much on a server and three times as
+ * long on the device — but no model reliably writes them the way it was asked
+ * to. They number them, they introduce them, they quote them, and a small
+ * on-device model writes one paragraph and stops. So the contract in the
+ * prompt is the happy path and this is what actually holds:
+ *
+ * **The last line of defence is [FALLBACK]**: anything that survives nothing
+ * else comes back as a single candidate, because an empty panel after a real
+ * answer arrived is the one outcome that is never acceptable.
+ */
+object AiReplyParse {
+
+    /** Longest one drafted reply may be before it is cut. */
+    const val MAX_CANDIDATE = 600
+
+    // Built on first use: each compiled Regex holds native ICU sets for the
+    // life of the process, about 23 KB across this file's patterns.
+    /** Openings that are the model talking about the replies rather than one. */
+    private val PREAMBLE by lazy {
+        Regex(
+            "^(sure|certainly|of course|here(\\s+are|\\s+is|'s)|okay|ok|option|reply|replies|" +
+                "alternatives?|suggestions?)\\b.*:\\s*$",
+            RegexOption.IGNORE_CASE,
+        )
+    }
+
+    /** Numbering and bullets a model adds in front of each reply. */
+    private val BULLET by lazy { Regex("^\\s*(\\d+\\s*[.):\\-]|[-*•–—])\\s+") }
+
+    /** A label some models put in front: "Option 2:", "Reply:", "Friendly:". */
+    private val LABEL by lazy { Regex("^\\s*(option|reply|version|alternative)\\s*\\d*\\s*:\\s*", RegexOption.IGNORE_CASE) }
+
+    private const val FALLBACK = 1
+
+    /**
+     * [raw] as up to [want] replies.
+     *
+     * Reasoning is stripped first ([AiThinking]) — a `<think>` block is full of
+     * lines, and every one of them would read as a candidate.
+     */
+    fun candidates(raw: String, want: Int): List<String> {
+        val body = AiThinking.stripped(raw).trim().ifBlank { raw.trim() }
+        if (body.isBlank()) return emptyList()
+        val found = lines(body)
+        if (found.isEmpty()) {
+            // Nothing survived the filters, but something did arrive: show it
+            // rather than an empty panel.
+            return listOf(body.take(MAX_CANDIDATE))
+        }
+        return found.take(want.coerceAtLeast(FALLBACK))
+    }
+
+    /**
+     * The replies a response still being written has already finished, for
+     * drawing them as they arrive.
+     *
+     * Only lines that have ended count: the line being written is left out,
+     * so a card never shows half a sentence and never changes after it
+     * appears — which was the reason the first version waited for the whole
+     * answer. No [FALLBACK] either: an unbroken paragraph is not settled until
+     * the response is done, and [candidates] owns that case. Empty while the
+     * model is still inside a reasoning block.
+     */
+    fun settled(partial: String, want: Int): List<String> {
+        val open = partial.lastIndexOf("<think>")
+        if (open >= 0 && partial.indexOf("</think>", open) < 0) return emptyList()
+        val end = partial.lastIndexOf('\n')
+        if (end < 0) return emptyList()
+        val body = AiThinking.stripped(partial.substring(0, end)).trim()
+        if (body.isBlank()) return emptyList()
+        return lines(body).take(want.coerceAtLeast(FALLBACK))
+    }
+
+    /** [body]'s separate replies, cleaned and de-duplicated, in order. */
+    private fun lines(body: String): List<String> {
+        val lines = body.lines()
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .filterNot { PREAMBLE.matches(it) }
+            .map { clean(it) }
+            .filter { it.isNotBlank() }
+        val unique = LinkedHashMap<String, String>()
+        for (line in lines) {
+            val key = line.lowercase().trimEnd('.', '!', '?', ' ')
+            if (key.isEmpty()) continue
+            unique.putIfAbsent(key, line.take(MAX_CANDIDATE))
+        }
+        return unique.values.toList()
+    }
+
+    /** One line with its numbering, label and surrounding quotes taken off. */
+    private fun clean(line: String): String {
+        var s = line
+        s = BULLET.replace(s, "")
+        s = LABEL.replace(s, "")
+        s = s.trim()
+        // A model told not to quote its answer frequently quotes its answer.
+        if (s.length >= 2) {
+            val first = s.first()
+            val last = s.last()
+            val paired = (first == '"' && last == '"') ||
+                (first == '“' && last == '”') ||
+                (first == '\'' && last == '\'')
+            if (paired) s = s.substring(1, s.length - 1).trim()
+        }
+        return s
+    }
 }
 
 /**

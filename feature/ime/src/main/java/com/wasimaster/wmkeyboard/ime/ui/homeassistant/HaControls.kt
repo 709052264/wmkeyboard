@@ -155,7 +155,7 @@ internal fun HaKindControls(tile: HaTile, snapshot: HaSnapshotUi?, insertFormat:
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (e.supports(HaFeatures.Fan.OSCILLATE)) {
                     Text(stringResource(R.string.ime_ha_oscillate), color = LocalKbTheme.current.suggestionText, fontSize = 12.sp)
-                    Unit
+                    ClockSwitch(e.oscillating == true, stringResource(R.string.ime_ha_oscillate)) { act(HaAction.Oscillate(id, it)) }
                 }
                 if (e.supports(HaFeatures.Fan.DIRECTION)) {
                     Spacer(Modifier.weight(1f))
@@ -295,7 +295,7 @@ private fun OnOffRow(tile: HaTile, act: (HaAction) -> Unit) {
     val kb = LocalKbTheme.current
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
         Text(tile.stateLine, color = kb.suggestionText, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-        Unit
+        ClockSwitch(tile.shownOn, stringResource(R.string.ime_ha_tile_switch_desc, tile.name)) { act(HaAction.Toggle(tile.id, it)) }
     }
 }
 
@@ -567,7 +567,7 @@ private fun MediaControls(tile: HaTile, act: (HaAction) -> Unit) {
         if (e.supports(HaFeatures.Media.NEXT_TRACK)) RoundButton(Icons.Outlined.SkipNext, stringResource(R.string.ime_ha_next), size = 40.dp) { act(HaAction.Media(id, HaAction.MediaCommand.NEXT)) }
         if (e.supports(HaFeatures.Media.TURN_ON) && e.supports(HaFeatures.Media.TURN_OFF)) {
             Spacer(Modifier.weight(1f))
-            Unit
+            ClockSwitch(e.state != "off", stringResource(R.string.ime_ha_tile_switch_desc, tile.name)) { act(HaAction.Toggle(id, it)) }
         }
     }
     if (e.supports(HaFeatures.Media.VOLUME_SET)) {

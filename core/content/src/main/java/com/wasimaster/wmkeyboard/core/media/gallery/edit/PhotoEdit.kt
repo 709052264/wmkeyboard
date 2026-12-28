@@ -73,6 +73,7 @@ data class PhotoEdit(
 
     companion object {
         val NONE = PhotoEdit()
+        const val MAX_STRAIGHTEN = 45f
     }
 }
 

@@ -27,6 +27,9 @@ internal object MlKitOcr {
     /** Whether [script]'s reader can run now; see [MlKitRecognizers.ready]. */
     fun ready(script: MlKitScript): Boolean = MlKitRecognizers.ready(script)
 
+    /** True when [failure] means Play services is still downloading the model. */
+    fun isDownloading(failure: Throwable?): Boolean = MlKitRecognizers.isDownloading(failure)
+
     /** One recognizer per script read so far, made on first use, closed together. */
     class Readers : AutoCloseable {
         private val recognizers = mutableMapOf<MlKitScript, TextRecognizer>()

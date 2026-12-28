@@ -35,7 +35,9 @@ import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.FolderOpen
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.WorkOutline
 import com.wasimaster.wmkeyboard.core.settings.LauncherFolder
 import com.wasimaster.wmkeyboard.core.settings.launcherFolderById
+import com.wasimaster.wmkeyboard.core.settings.launcherFolderOf
 import com.wasimaster.wmkeyboard.core.ui.stringResource
+import com.wasimaster.wmkeyboard.ime.LauncherCell
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Fullscreen
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Link
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.MoreHoriz
@@ -163,6 +165,510 @@ class LauncherFolderCallbacks(
     val onGroupByCategory: () -> Unit = {},
 )
 
+/** What the hold menu is open on: an app, a saved split pair or a folder. */
+private sealed interface LauncherMenuTarget {
+    data class App(val app: LauncherApp) : LauncherMenuTarget
+    data class Combo(val combo: LauncherSplitCombo) : LauncherMenuTarget
+    data class Folder(val folder: LauncherFolder) : LauncherMenuTarget
+
+    /** The folder list an app is being filed into. */
+    data class FolderPick(val app: LauncherApp) : LauncherMenuTarget
+}
+
+/**
+ * The app-launcher tool: a searchable grid of every launchable app, a
+ * pinned/recents row, a row of saved split-screen pairs, and (long-press, from
+ * any of them) a menu: open normally, in a floating window or in split screen,
+ * start a pair, pin, file it in a folder (#919), or go to the app's page with
+ * its hide and App-info actions and the activities inside it. Folders lead
+ * the grid; a tap opens one, a hold renames, moves or removes it. Apps of a
+ * work profile (#924) carry a briefcase and open in their own profile. The service owns the catalog and the
+ * launches; this panel renders
+ * [KeyboardUiState.launcherApps]/[KeyboardUiState.launcherDetail]
+ * and reports taps.
+ *
+ * The menu and the pick-a-second-app step of a new pair are local state and
+ * drawn inside the panel rather than in a popup window: both are over the
+ * moment the panel closes, and a window of their own would bring the IME
+ * popup focus and touch rules along for nothing.
+ *
+ * [iconFor] resolves one app's icon off the main thread through the service's
+ * LRU cache — cells draw a neutral placeholder until theirs lands, so a cold
+ * open never decodes a hundred adaptive icons on the composition clock.
+ */
+@Composable
+internal fun AppLauncherPanel(
+    state: KeyboardUiState,
+    callbacks: LauncherPanelCallbacks,
+    onQueryTap: () -> Unit,
+) {
+    var menu by remember { mutableStateOf<LauncherMenuTarget?>(null) }
+    var pairing by remember { mutableStateOf<LauncherApp?>(null) }
+    // Read once per panel open: both are device facts that a developer-option
+    // flip is the only thing to change, and the next open picks that up.
+    val splitAvailable = remember { callbacks.splitAvailable() }
+    val freeformAvailable = remember { callbacks.freeformAvailable() }
+    val note = state.launcherView.note
+    if (note != null) {
+        NoteFace(note, launcherIconShape(state.settings.launcher.iconShape), callbacks.iconFor, callbacks.onNoteDone)
+        return
+    }
+    val detail = state.launcherDetail
+    if (detail != null) {
+        LauncherDetail(
+            state, detail.app, callbacks.iconFor,
+            callbacks.onActivityTap, callbacks.onPinToggle, callbacks.onAppInfo,
+            callbacks.onHideToggle, callbacks.onNote,
+        )
+        return
+    }
+    val pick: (LauncherApp) -> Unit = { app ->
+        val first = pairing
+        when {
+            first == null -> callbacks.onAppTap(app)
+            // A pair is two packages of the keyboard's own profile; a work
+            // app cannot be started beside another with the split flag.
+            app.otherProfile -> Unit
+            // The first app again backs out rather than pairing an app with itself.
+            first.packageName == app.packageName -> pairing = null
+            else -> {
+                callbacks.onComboAdd(LauncherSplitCombo(first.packageName, app.packageName))
+                pairing = null
+            }
+        }
+    }
+    Box(Modifier.fillMaxSize()) {
+        LauncherGrid(
+            state = state,
+            iconFor = callbacks.iconFor,
+            onAppTap = pick,
+            onAppLongPress = { app -> if (pairing != null) pick(app) else menu = LauncherMenuTarget.App(app) },
+            onQueryTap = onQueryTap,
+            combos = if (splitAvailable && pairing == null) state.settings.launcher.combos else emptyList(),
+            onComboTap = callbacks.onComboTap,
+            onComboLongPress = { menu = LauncherMenuTarget.Combo(it) },
+            pairing = pairing,
+            onCancelPairing = { pairing = null },
+            folders = callbacks.folders,
+            onFolderLongPress = { menu = LauncherMenuTarget.Folder(it) },
+        )
+        when (val target = menu) {
+            is LauncherMenuTarget.App -> AppMenu(
+                state = state,
+                app = target.app,
+                iconFor = callbacks.iconFor,
+                splitAvailable = splitAvailable,
+                freeformAvailable = freeformAvailable,
+                onDismiss = { menu = null },
+                onOpen = { mode ->
+                    menu = null
+                    callbacks.onAppOpen(target.app, mode)
+                },
+                onPair = {
+                    menu = null
+                    pairing = target.app
+                },
+                onPinToggle = {
+                    menu = null
+                    callbacks.onPinToggle(target.app.key)
+                },
+                onToolbarToggle = {
+                    menu = null
+                    callbacks.onToolbarToggle(target.app.key)
+                },
+                onFolder = {
+                    val home = state.settings.launcher.folders.launcherFolderOf(target.app.key)
+                    if (home != null) {
+                        menu = null
+                        callbacks.folders.onTakeOut(target.app)
+                    } else {
+                        menu = LauncherMenuTarget.FolderPick(target.app)
+                    }
+                },
+                onNote = {
+                    menu = null
+                    callbacks.onNote(target.app)
+                },
+                onOpenPage = {
+                    menu = null
+                    callbacks.onOpenDetail(target.app)
+                },
+            )
+            is LauncherMenuTarget.FolderPick -> FolderPickMenu(
+                state = state,
+                app = target.app,
+                iconFor = callbacks.iconFor,
+                onDismiss = { menu = null },
+                onPick = { id ->
+                    menu = null
+                    callbacks.folders.onAddTo(target.app, id)
+                },
+                onNew = {
+                    menu = null
+                    callbacks.folders.onNew(target.app)
+                },
+                onGroup = {
+                    menu = null
+                    callbacks.folders.onGroupByCategory()
+                },
+            )
+            is LauncherMenuTarget.Folder -> FolderMenu(
+                state = state,
+                folder = target.folder,
+                onDismiss = { menu = null },
+                onOpen = {
+                    menu = null
+                    callbacks.folders.onOpen(target.folder.id)
+                },
+                onRename = {
+                    menu = null
+                    callbacks.folders.onRename(target.folder.id)
+                },
+                onMove = { by ->
+                    menu = null
+                    callbacks.folders.onMove(target.folder.id, by)
+                },
+                onDelete = {
+                    menu = null
+                    callbacks.folders.onDelete(target.folder.id)
+                },
+            )
+            is LauncherMenuTarget.Combo -> ComboMenu(
+                state = state,
+                combo = target.combo,
+                iconFor = callbacks.iconFor,
+                onDismiss = { menu = null },
+                onOpen = {
+                    menu = null
+                    callbacks.onComboTap(target.combo)
+                },
+                onRemove = {
+                    menu = null
+                    callbacks.onComboRemove(target.combo)
+                },
+            )
+            null -> Unit
+        }
+    }
+}
+
+@Suppress("LongParameterList")
+@Composable
+private fun LauncherGrid(
+    state: KeyboardUiState,
+    iconFor: suspend (LauncherApp) -> ImageBitmap?,
+    onAppTap: (LauncherApp) -> Unit,
+    onAppLongPress: (LauncherApp) -> Unit,
+    onQueryTap: () -> Unit,
+    combos: List<LauncherSplitCombo>,
+    onComboTap: (LauncherSplitCombo) -> Unit,
+    onComboLongPress: (LauncherSplitCombo) -> Unit,
+    pairing: LauncherApp?,
+    onCancelPairing: () -> Unit,
+    folders: LauncherFolderCallbacks,
+    onFolderLongPress: (LauncherFolder) -> Unit,
+) {
+    val launcher = state.settings.launcher
+    val query = state.mediaQuery
+    val hidden = launcher.hidden.toSet()
+    val iconShape = launcherIconShape(launcher.iconShape)
+    // Hidden apps drop out of the browsing grid only. A search still finds
+    // them, dimmed, so hiding never makes an app unreachable from here.
+    val apps = AppCatalog.filterApps(state.launcherApps, query, launcher.appNotes)
+        .let { found -> if (query.isEmpty()) found.filter { it.key !in hidden } else found }
+    val sorted = AppCatalog.sortApps(
+        apps,
+        recentFirst = launcher.sortOrder ==
+            com.wasimaster.wmkeyboard.core.settings.AppSortOrder.RECENT_FIRST,
+        pinned = launcher.pinned,
+        recents = launcher.recents,
+    )
+    // A search answers from every app, folders or not; browsing shows the
+    // folders first, and inside an open one, its apps in the folder's order.
+    val openFolder = launcher.folders.launcherFolderById(state.launcherView.folderOpen)
+        .takeIf { query.isEmpty() }
+    val cells = when {
+        query.isNotEmpty() -> sorted.map { LauncherCell.App(it) }
+        openFolder != null -> {
+            val byKey = sorted.associateBy { it.key }
+            openFolder.apps.mapNotNull { byKey[it] }.map { LauncherCell.App(it) }
+        }
+        else -> AppCatalog.arrangeGrid(sorted, launcher.folders)
+    }
+    val browsing = query.isEmpty() && !state.mediaSearchActive && openFolder == null
+    // A search narrowed to one app opens it once the typing pauses (#1147).
+    // Keyed on the query, so each key typed restarts the wait and a word still
+    // being typed never launches half-way. Not while picking a pair's second
+    // app: that tap means "pair with this", not "open it".
+    val sole = if (launcher.openSoleMatch && query.isNotEmpty() && pairing == null) sorted.singleOrNull() else null
+    if (sole != null) {
+        val tap by rememberUpdatedState(onAppTap)
+        LaunchedEffect(query, sole.key) {
+            delay(SOLE_MATCH_SETTLE_MS)
+            tap(sole)
+        }
+    }
+    // Pinned first, then recent — deduplicated so a pinned app never shows
+    // twice in the shortcut row. Hidden while searching: the grid is the answer.
+    val shortcuts = if (browsing) {
+        val byKey = state.launcherApps.associateBy { it.key }
+        (launcher.pinned + if (launcher.recentsEnabled) launcher.recents else emptyList())
+            .distinct()
+            .filter { it !in hidden }
+            .mapNotNull { byKey[it] }
+    } else {
+        emptyList()
+    }
+    // A pair whose app was uninstalled drops out of the row but stays saved,
+    // so reinstalling the app brings the pair back. Pairs are the keyboard's
+    // own profile's packages, never a work twin of the same name.
+    val shownCombos = if (browsing && combos.isNotEmpty()) {
+        val byPackage = state.launcherApps.filter { !it.otherProfile }.associateBy { it.packageName }
+        combos.mapNotNull { combo ->
+            val first = byPackage[combo.first] ?: return@mapNotNull null
+            val second = byPackage[combo.second] ?: return@mapNotNull null
+            Triple(combo, first, second)
+        }
+    } else {
+        emptyList()
+    }
+    val onCellTap: (LauncherCell) -> Unit = { cell ->
+        when (cell) {
+            is LauncherCell.App -> onAppTap(cell.app)
+            is LauncherCell.Folder -> folders.onOpen(cell.folder.id)
+        }
+    }
+
+    PanelFocusTarget(PanelMode.APP_LAUNCHER, 1, 1, FocusRegion.SEARCH) { onQueryTap() }
+    PanelFocusTarget(PanelMode.APP_LAUNCHER, shortcuts.size, shortcuts.size, FocusRegion.CHIPS) {
+        shortcuts.getOrNull(it)?.let(onAppTap)
+    }
+    // An Adaptive grid's true column count is a layout fact; six is close
+    // enough for arrow-key math on every phone width this ships on. A fixed
+    // count is exact.
+    val fixedColumns = launcher.gridColumns
+        .takeIf { it != com.wasimaster.wmkeyboard.core.settings.LauncherToolSettings.AUTO_COLUMNS }
+    PanelFocusTarget(PanelMode.APP_LAUNCHER, cells.size, fixedColumns ?: 6) {
+        cells.getOrNull(it)?.let(onCellTap)
+    }
+
+    // Above every state, empty results included: a search that finds nothing
+    // mid-pick must still show what the next tap is for and how to back out.
+    Column(Modifier.fillMaxSize()) {
+        if (pairing != null) PairingBanner(pairing.label, onCancelPairing)
+        if (openFolder != null) {
+            FolderHeader(
+                folder = openFolder,
+                index = launcher.folders.indexOf(openFolder),
+                count = launcher.folders.size,
+                renaming = state.launcherView.nameDraft != null,
+                callbacks = folders,
+            )
+        }
+        LauncherGridBody(
+            state, iconFor, onCellTap, onAppLongPress, onFolderLongPress, cells, shortcuts, shownCombos,
+            onComboTap, onComboLongPress, fixedColumns, iconShape, hidden,
+        )
+    }
+}
+
+@Suppress("LongParameterList")
+@Composable
+private fun LauncherGridBody(
+    state: KeyboardUiState,
+    iconFor: suspend (LauncherApp) -> ImageBitmap?,
+    onCellTap: (LauncherCell) -> Unit,
+    onAppLongPress: (LauncherApp) -> Unit,
+    onFolderLongPress: (LauncherFolder) -> Unit,
+    cells: List<LauncherCell>,
+    shortcuts: List<LauncherApp>,
+    shownCombos: List<Triple<LauncherSplitCombo, LauncherApp, LauncherApp>>,
+    onComboTap: (LauncherSplitCombo) -> Unit,
+    onComboLongPress: (LauncherSplitCombo) -> Unit,
+    fixedColumns: Int?,
+    iconShape: Shape?,
+    hidden: Set<String>,
+) {
+    val kb = LocalKbTheme.current
+    val launcher = state.settings.launcher
+    when {
+        state.launcherLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                CircularProgressIndicator(modifier = Modifier.size(28.dp))
+                Text(
+                    stringResource(R.string.ime_launcher_loading),
+                    color = kb.secondaryText,
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
+        }
+        cells.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(
+                    Icons.Outlined.Apps,
+                    contentDescription = null,
+                    modifier = Modifier
+                        .size(32.dp)
+                        .alpha(0.4f),
+                    tint = kb.secondaryText,
+                )
+                Text(
+                    stringResource(R.string.ime_launcher_empty),
+                    color = kb.secondaryText,
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
+        }
+        else -> Column(Modifier.fillMaxSize()) {
+            val motion = kb.motion.any
+            // One clock for the grid's entrance, started in the composition
+            // that first shows the grid so no cell draws a frame at full
+            // strength first. Each cell reads it in its layer, offset by its
+            // place in the stagger, so the entrance recomposes nothing.
+            val entrance = remember { Animatable(if (motion) 0f else 1f) }
+            LaunchedEffect(Unit) {
+                entrance.animateTo(1f, tween(GRID_ENTRANCE_MS, easing = LinearEasing))
+            }
+            if (shownCombos.isNotEmpty()) {
+                Text(
+                    stringResource(R.string.ime_launcher_combos_label),
+                    color = kb.secondaryText,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier.padding(start = 14.dp, top = 2.dp),
+                )
+                LazyRow(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(58.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    rowItemsIndexed(
+                        shownCombos,
+                        key = { _, (combo, _, _) -> "combo:${combo.first}/${combo.second}" },
+                    ) { _, (combo, first, second) ->
+                        ComboCell(
+                            combo = combo,
+                            first = first,
+                            second = second,
+                            shape = iconShape,
+                            iconFor = iconFor,
+                            onTap = { onComboTap(combo) },
+                            onLongPress = { onComboLongPress(combo) },
+                        )
+                    }
+                }
+            }
+            if (shortcuts.isNotEmpty()) {
+                Text(
+                    stringResource(
+                        if (launcher.pinned.isEmpty()) R.string.ime_launcher_recents_label
+                        else R.string.ime_launcher_pinned_label,
+                    ),
+                    color = kb.secondaryText,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier.padding(start = 14.dp, top = 2.dp),
+                )
+                LazyRow(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(58.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    rowItemsIndexed(shortcuts, key = { _, app -> app.key }) { _, app ->
+                        ShortcutCell(
+                            app = app,
+                            pinned = app.key in launcher.pinned,
+                            shape = iconShape,
+                            iconFor = iconFor,
+                            onTap = { onCellTap(LauncherCell.App(app)) },
+                            onLongPress = { onAppLongPress(app) },
+                        )
+                    }
+                }
+            }
+            if (shortcuts.isNotEmpty() || shownCombos.isNotEmpty()) {
+                // A rule between the rows above and the grid: without it the
+                // pinned or recent icons ran straight into the first row of
+                // the list, and read as part of it (Telegram 10316).
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 4.dp)
+                        .height(1.dp)
+                        .background(kb.secondaryText.copy(alpha = 0.18f)),
+                )
+            }
+            LazyVerticalGrid(
+                // Auto keeps the 68 dp cell of the default 42 dp icon and
+                // widens it with a bigger icon, so labels keep their room.
+                columns = if (fixedColumns != null) {
+                    GridCells.Fixed(fixedColumns)
+                } else {
+                    GridCells.Adaptive(minSize = maxOf(68, launcher.iconSizeDp + 26).dp)
+                },
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 6.dp),
+            ) {
+                itemsIndexed(cells, key = { _, cell -> cell.key }) { index, cell ->
+                    // A search reflows the grid: the cells that stay glide
+                    // to their new places, the rest fade.
+                    val cellModifier = if (motion) {
+                        Modifier
+                            .animateItem(
+                                fadeInSpec = tween(CELL_FADE_IN_MS),
+                                placementSpec = spring(
+                                    stiffness = Spring.StiffnessMediumLow,
+                                    visibilityThreshold = IntOffset.VisibilityThreshold,
+                                ),
+                                fadeOutSpec = tween(CELL_FADE_OUT_MS),
+                            )
+                            .graphicsLayer {
+                                val t = cellEntrance(entrance.value, index)
+                                alpha = t
+                                translationY = (1f - t) * CELL_RISE_DP.dp.toPx()
+                            }
+                    } else {
+                        Modifier
+                    }
+                    when (cell) {
+                        is LauncherCell.Folder -> FolderCell(
+                            modifier = cellModifier,
+                            folder = cell.folder,
+                            apps = cell.apps,
+                            showLabel = launcher.showLabels,
+                            iconSizeDp = launcher.iconSizeDp,
+                            shape = iconShape,
+                            iconFor = iconFor,
+                            onTap = { onCellTap(cell) },
+                            onLongPress = { onFolderLongPress(cell.folder) },
+                        )
+                        is LauncherCell.App -> AppCell(
+                            modifier = cellModifier,
+                            app = cell.app,
+                            showLabel = launcher.showLabels,
+                            pinned = cell.app.key in launcher.pinned,
+                            hidden = cell.app.key in hidden,
+                            iconSizeDp = launcher.iconSizeDp,
+                            shape = iconShape,
+                            iconFor = iconFor,
+                            onTap = { onCellTap(cell) },
+                            // One meaning for a hold everywhere in this panel: the
+                            // app's menu, whose last item is the app's page, so
+                            // hiding keeps its door.
+                            onLongPress = { onAppLongPress(cell.app) },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
 /**
  * How far one cell is through the grid's entrance, 0 to 1, from the shared
  * clock's [progress]. Cells start [CELL_STAGGER_MS] apart, the spread capped
@@ -178,6 +684,9 @@ private const val CELL_STAGGER_MS = 15
 private const val GRID_STAGGER_CAP_MS = 150
 private const val CELL_ENTER_MS = 150f
 private const val GRID_ENTRANCE_MS = GRID_STAGGER_CAP_MS + 150
+private const val CELL_RISE_DP = 8
+private const val CELL_FADE_IN_MS = 150
+private const val CELL_FADE_OUT_MS = 120
 
 private val RoundedIconShape = RoundedCornerShape(percent = 24)
 
@@ -251,6 +760,87 @@ private fun WorkBadge(paused: Boolean, modifier: Modifier = Modifier) {
             modifier = Modifier.fillMaxSize(),
             tint = kb.popupText,
         )
+    }
+}
+
+/**
+ * A folder in the grid (#919): up to four of its apps' icons, two by two, on
+ * a tile the size of one app icon, and its name under it like an app's.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Suppress("LongParameterList")
+@Composable
+private fun FolderCell(
+    folder: LauncherFolder,
+    apps: List<LauncherApp>,
+    showLabel: Boolean,
+    iconSizeDp: Int,
+    shape: Shape?,
+    iconFor: suspend (LauncherApp) -> ImageBitmap?,
+    onTap: () -> Unit,
+    onLongPress: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val kb = LocalKbTheme.current
+    val feedback = LocalKeyPressFeedback.current
+    val tile = RoundedIconShape
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(10.dp))
+            .combinedClickable(
+                onClick = onTap,
+                onLongClick = {
+                    feedback()
+                    onLongPress()
+                },
+            )
+            .padding(vertical = 5.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            Modifier
+                .padding(horizontal = 4.dp)
+                .sizeIn(maxWidth = iconSizeDp.dp, maxHeight = iconSizeDp.dp)
+                .fillMaxWidth()
+                .aspectRatio(1f)
+                .clip(tile)
+                .background(kb.chip, tile)
+                .padding(4.dp),
+        ) {
+            val faces = apps.take(4)
+            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                for (row in faces.chunked(2)) {
+                    Row(
+                        Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        for (app in row) {
+                            Box(Modifier.weight(1f)) {
+                                AppIcon(app, sizeDp = iconSizeDp / 2, shape = shape, iconFor = iconFor)
+                            }
+                        }
+                        if (row.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
+                if (faces.size <= 2) Spacer(Modifier.weight(1f))
+            }
+        }
+        if (showLabel) {
+            Text(
+                folder.name,
+                color = kb.suggestionText,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .padding(top = 3.dp, start = 2.dp, end = 2.dp)
+                    .fillMaxWidth(),
+            )
+        }
     }
 }
 
@@ -431,3 +1021,722 @@ private fun NoteButton(label: String, onClick: () -> Unit) {
     )
 }
 
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun AppCell(
+    app: LauncherApp,
+    showLabel: Boolean,
+    pinned: Boolean,
+    hidden: Boolean,
+    iconSizeDp: Int,
+    shape: Shape?,
+    iconFor: suspend (LauncherApp) -> ImageBitmap?,
+    onTap: () -> Unit,
+    onLongPress: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val kb = LocalKbTheme.current
+    val feedback = LocalKeyPressFeedback.current
+    Column(
+        modifier = modifier
+            .alpha(if (hidden || app.paused) 0.45f else 1f)
+            .clip(RoundedCornerShape(10.dp))
+            .combinedClickable(
+                onClick = onTap,
+                onLongClick = {
+                    feedback()
+                    onLongPress()
+                },
+            )
+            .padding(vertical = 5.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(Modifier.padding(horizontal = 4.dp)) {
+            AppIcon(app, sizeDp = iconSizeDp, shape = shape, iconFor = iconFor)
+            if (pinned) {
+                Icon(
+                    Icons.Outlined.PushPin,
+                    contentDescription = stringResource(R.string.ime_launcher_pinned_label),
+                    modifier = Modifier
+                        .size(13.dp)
+                        .align(Alignment.TopEnd),
+                    tint = kb.toolCircleActiveIcon,
+                )
+            }
+            if (hidden) {
+                Icon(
+                    Icons.Outlined.VisibilityOff,
+                    contentDescription = stringResource(R.string.ime_launcher_hidden_label),
+                    modifier = Modifier
+                        .size(13.dp)
+                        .align(Alignment.BottomEnd),
+                    tint = kb.secondaryText,
+                )
+            }
+        }
+        if (showLabel) {
+            Text(
+                app.label,
+                color = kb.suggestionText,
+                fontSize = 10.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .padding(top = 3.dp, start = 2.dp, end = 2.dp)
+                    .fillMaxWidth(),
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ShortcutCell(
+    app: LauncherApp,
+    pinned: Boolean,
+    shape: Shape?,
+    iconFor: suspend (LauncherApp) -> ImageBitmap?,
+    onTap: () -> Unit,
+    onLongPress: () -> Unit,
+) {
+    val kb = LocalKbTheme.current
+    val feedback = LocalKeyPressFeedback.current
+    Column(
+        modifier = Modifier
+            .clip(RoundedCornerShape(10.dp))
+            .combinedClickable(
+                onClick = onTap,
+                onLongClick = {
+                    feedback()
+                    onLongPress()
+                },
+            )
+            .padding(horizontal = 8.dp, vertical = 3.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box {
+            AppIcon(app, sizeDp = 36, shape = shape, iconFor = iconFor)
+            if (pinned) {
+                Icon(
+                    Icons.Outlined.PushPin,
+                    contentDescription = null,
+                    modifier = Modifier
+                        .size(12.dp)
+                        .align(Alignment.TopEnd),
+                    tint = kb.toolCircleActiveIcon,
+                )
+            }
+        }
+        Text(
+            app.label,
+            color = kb.secondaryText,
+            fontSize = 9.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.width(52.dp),
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+/** What the next tap does while a pair is being made, and the way out. */
+@Composable
+private fun PairingBanner(firstLabel: String, onCancel: () -> Unit) {
+    val kb = LocalKbTheme.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 10.dp, vertical = 4.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .frostGlass(kb, RoundedCornerShape(10.dp), FrostSurface.CHIPS)
+            .background(kb.chip)
+            .padding(start = 12.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            Icons.Outlined.VerticalSplit,
+            contentDescription = null,
+            modifier = Modifier.size(16.dp),
+            tint = kb.toolbarIcon,
+        )
+        Text(
+            stringResource(R.string.ime_launcher_pair_prompt, firstLabel),
+            color = kb.suggestionText,
+            fontSize = 12.sp,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = 8.dp),
+        )
+        Text(
+            stringResource(R.string.ime_launcher_pair_cancel),
+            color = kb.accent,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier
+                .clip(RoundedCornerShape(8.dp))
+                .clickable(onClick = onCancel)
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+        )
+    }
+}
+
+/** A saved pair: the two icons overlapped, first in front, and its name. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ComboCell(
+    combo: LauncherSplitCombo,
+    first: LauncherApp,
+    second: LauncherApp,
+    shape: Shape?,
+    iconFor: suspend (LauncherApp) -> ImageBitmap?,
+    onTap: () -> Unit,
+    onLongPress: () -> Unit,
+) {
+    val kb = LocalKbTheme.current
+    val feedback = LocalKeyPressFeedback.current
+    Column(
+        modifier = Modifier
+            .clip(RoundedCornerShape(10.dp))
+            .combinedClickable(
+                onClick = onTap,
+                onLongClick = {
+                    feedback()
+                    onLongPress()
+                },
+            )
+            .padding(horizontal = 8.dp, vertical = 3.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(Modifier.width(50.dp).height(36.dp)) {
+            Box(
+                Modifier
+                    .size(30.dp)
+                    .align(Alignment.BottomEnd),
+            ) { AppIcon(second, sizeDp = 30, shape = shape, iconFor = iconFor) }
+            Box(
+                Modifier
+                    .size(30.dp)
+                    .align(Alignment.TopStart),
+            ) { AppIcon(first, sizeDp = 30, shape = shape, iconFor = iconFor) }
+        }
+        Text(
+            comboLabel(combo, first, second),
+            color = kb.secondaryText,
+            fontSize = 9.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.width(72.dp),
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+@Composable
+private fun comboLabel(combo: LauncherSplitCombo, first: LauncherApp, second: LauncherApp): String =
+    combo.name.ifBlank { stringResource(R.string.ime_launcher_combo_label, first.label, second.label) }
+
+/**
+ * The hold menu on one app. The three open modes lead; split screen and
+ * making a pair are left out where split screen cannot work, and the
+ * floating window says so when the device has no freeform mode to put it in
+ * (it still opens, full screen). The app's page — screens, hide, App info —
+ * closes the list, so everything a hold used to reach is still one step away.
+ */
+@Suppress("LongParameterList")
+@Composable
+private fun AppMenu(
+    state: KeyboardUiState,
+    app: LauncherApp,
+    iconFor: suspend (LauncherApp) -> ImageBitmap?,
+    splitAvailable: Boolean,
+    freeformAvailable: Boolean,
+    onDismiss: () -> Unit,
+    onOpen: (LauncherOpenMode) -> Unit,
+    onPair: () -> Unit,
+    onPinToggle: () -> Unit,
+    onToolbarToggle: () -> Unit,
+    onFolder: () -> Unit,
+    onNote: () -> Unit,
+    onOpenPage: () -> Unit,
+) {
+    val launcher = state.settings.launcher
+    val shape = launcherIconShape(launcher.iconShape)
+    val pinned = app.key in launcher.pinned
+    val onToolbar = app.key in launcher.toolbarApps
+    val inFolder = launcher.folders.launcherFolderOf(app.key) != null
+    val note = launcher.appNotes[app.key]
+    LauncherMenuSheet(
+        header = { AppIcon(app, sizeDp = 28, shape = shape, iconFor = iconFor) },
+        title = app.label,
+        note = note,
+        onDismiss = onDismiss,
+    ) {
+        LauncherMenuItem(
+            Icons.Outlined.Fullscreen,
+            stringResource(R.string.ime_launcher_open_action),
+        ) { onOpen(LauncherOpenMode.NORMAL) }
+        LauncherMenuItem(
+            Icons.Outlined.PictureInPictureAlt,
+            stringResource(R.string.ime_launcher_open_floating_action),
+            note = if (freeformAvailable) null else stringResource(R.string.ime_launcher_floating_unsupported),
+        ) { onOpen(LauncherOpenMode.FLOATING) }
+        // A work app opens through LauncherApps, which has no split-screen
+        // flag to pass, so neither split item would do what it says.
+        if (splitAvailable && !app.otherProfile) {
+            LauncherMenuItem(
+                Icons.Outlined.VerticalSplit,
+                stringResource(R.string.ime_launcher_open_split_action),
+            ) { onOpen(LauncherOpenMode.SPLIT) }
+            LauncherMenuItem(
+                Icons.Outlined.Link,
+                stringResource(R.string.ime_launcher_pair_action),
+                onClick = onPair,
+            )
+        }
+        LauncherMenuItem(
+            Icons.Outlined.PushPin,
+            stringResource(if (pinned) R.string.ime_launcher_unpin_action else R.string.ime_launcher_pin_action),
+            onClick = onPinToggle,
+        )
+        // Its own button on the toolbar (#1159).
+        LauncherMenuItem(
+            Icons.Outlined.AppShortcut,
+            stringResource(
+                if (onToolbar) R.string.ime_launcher_toolbar_remove_action else R.string.ime_launcher_toolbar_add_action,
+            ),
+            onClick = onToolbarToggle,
+        )
+        LauncherMenuItem(
+            if (inFolder) Icons.Outlined.FolderOpen else Icons.Outlined.Folder,
+            stringResource(
+                if (inFolder) R.string.ime_launcher_folder_take_out_action else R.string.ime_launcher_folder_add_action,
+            ),
+            onClick = onFolder,
+        )
+        // The user's own words about the app (#1836), shown under its name above.
+        LauncherMenuItem(
+            Icons.Outlined.StickyNote2,
+            stringResource(if (note == null) R.string.ime_launcher_note_add_action else R.string.ime_launcher_note_edit_action),
+            onClick = onNote,
+        )
+        LauncherMenuItem(
+            Icons.Outlined.MoreHoriz,
+            stringResource(
+                if (launcher.activityDrilldown) R.string.ime_launcher_page_action
+                else R.string.ime_launcher_page_no_screens_action,
+            ),
+            onClick = onOpenPage,
+        )
+    }
+}
+
+/**
+ * Add to folder (#919): the folders there are, a new one, and the one-tap
+ * fallback for the home screen's folders, which no keyboard can read: a
+ * folder per Play category for every app in no folder yet.
+ */
+@Suppress("LongParameterList")
+@Composable
+private fun FolderPickMenu(
+    state: KeyboardUiState,
+    app: LauncherApp,
+    iconFor: suspend (LauncherApp) -> ImageBitmap?,
+    onDismiss: () -> Unit,
+    onPick: (String) -> Unit,
+    onNew: () -> Unit,
+    onGroup: () -> Unit,
+) {
+    val launcher = state.settings.launcher
+    LauncherMenuSheet(
+        header = { AppIcon(app, sizeDp = 28, shape = launcherIconShape(launcher.iconShape), iconFor = iconFor) },
+        title = stringResource(R.string.ime_launcher_folder_pick_title, app.label),
+        onDismiss = onDismiss,
+    ) {
+        for (folder in launcher.folders) {
+            LauncherMenuItem(Icons.Outlined.Folder, folder.name) { onPick(folder.id) }
+        }
+        LauncherMenuItem(Icons.Outlined.Add, stringResource(R.string.ime_launcher_folder_new_action), onClick = onNew)
+        LauncherMenuItem(
+            Icons.Outlined.Category,
+            stringResource(R.string.ime_launcher_group_action),
+            note = stringResource(R.string.ime_launcher_group_note),
+            onClick = onGroup,
+        )
+    }
+}
+
+/** The hold menu on a folder (#919): open, rename, move, remove. */
+@Suppress("LongParameterList")
+@Composable
+private fun FolderMenu(
+    state: KeyboardUiState,
+    folder: LauncherFolder,
+    onDismiss: () -> Unit,
+    onOpen: () -> Unit,
+    onRename: () -> Unit,
+    onMove: (Int) -> Unit,
+    onDelete: () -> Unit,
+) {
+    val folders = state.settings.launcher.folders
+    val index = folders.indexOfFirst { it.id == folder.id }
+    LauncherMenuSheet(
+        header = { Icon(Icons.Outlined.Folder, contentDescription = null, tint = LocalKbTheme.current.popupText) },
+        title = folder.name,
+        onDismiss = onDismiss,
+    ) {
+        LauncherMenuItem(Icons.Outlined.FolderOpen, stringResource(R.string.ime_launcher_folder_open_action), onClick = onOpen)
+        LauncherMenuItem(Icons.Outlined.Edit, stringResource(R.string.ime_launcher_folder_rename_action), onClick = onRename)
+        if (index > 0) {
+            LauncherMenuItem(Icons.Outlined.ChevronLeft, stringResource(R.string.ime_launcher_folder_move_earlier_action)) {
+                onMove(-1)
+            }
+        }
+        if (index in 0 until folders.size - 1) {
+            LauncherMenuItem(Icons.Outlined.ChevronRight, stringResource(R.string.ime_launcher_folder_move_later_action)) {
+                onMove(1)
+            }
+        }
+        LauncherMenuItem(
+            Icons.Outlined.Delete,
+            stringResource(R.string.ime_launcher_folder_delete_action),
+            note = stringResource(R.string.ime_launcher_folder_delete_note),
+            onClick = onDelete,
+        )
+    }
+}
+
+/** The hold menu on a saved pair: open it, or remove it. */
+@Composable
+private fun ComboMenu(
+    state: KeyboardUiState,
+    combo: LauncherSplitCombo,
+    iconFor: suspend (LauncherApp) -> ImageBitmap?,
+    onDismiss: () -> Unit,
+    onOpen: () -> Unit,
+    onRemove: () -> Unit,
+) {
+    val byPackage = state.launcherApps.filter { !it.otherProfile }.associateBy { it.packageName }
+    val first = byPackage[combo.first]
+    val second = byPackage[combo.second]
+    val shape = launcherIconShape(state.settings.launcher.iconShape)
+    LauncherMenuSheet(
+        header = { if (first != null) AppIcon(first, sizeDp = 28, shape = shape, iconFor = iconFor) },
+        title = if (first != null && second != null) {
+            comboLabel(combo, first, second)
+        } else {
+            combo.name.ifBlank { "${combo.first} + ${combo.second}" }
+        },
+        onDismiss = onDismiss,
+    ) {
+        LauncherMenuItem(
+            Icons.Outlined.VerticalSplit,
+            stringResource(R.string.ime_launcher_combo_open_action),
+            onClick = onOpen,
+        )
+        LauncherMenuItem(
+            Icons.Outlined.Delete,
+            stringResource(R.string.ime_launcher_combo_remove_action),
+            onClick = onRemove,
+        )
+    }
+}
+
+/**
+ * A menu drawn inside the panel over a scrim that closes it. Scrolls when the
+ * keyboard is short: the app menu runs to nine rows. [note] is the user's own
+ * note on the app, whole, under its name.
+ */
+@Composable
+private fun LauncherMenuSheet(
+    header: @Composable () -> Unit,
+    title: String,
+    onDismiss: () -> Unit,
+    note: String? = null,
+    items: @Composable ColumnScope.() -> Unit,
+) {
+    val kb = LocalKbTheme.current
+    val closeLabel = stringResource(R.string.ime_launcher_menu_close)
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(kb.board.copy(alpha = 0.72f))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClickLabel = closeLabel,
+                onClick = onDismiss,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            modifier = Modifier
+                .padding(8.dp)
+                .widthIn(max = 340.dp)
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(kb.popup)
+                // Swallows taps between rows so they do not reach the scrim.
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = {},
+                )
+                .verticalScroll(rememberScrollState())
+                .padding(vertical = 4.dp),
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.size(28.dp)) { header() }
+                Text(
+                    title,
+                    color = kb.popupText,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(start = 10.dp),
+                )
+            }
+            if (note != null) {
+                Text(
+                    note,
+                    color = kb.popupText.copy(alpha = 0.8f),
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 6.dp),
+                )
+            }
+            items()
+        }
+    }
+}
+
+@Composable
+private fun LauncherMenuItem(
+    icon: ImageVector,
+    label: String,
+    note: String? = null,
+    onClick: () -> Unit,
+) {
+    val kb = LocalKbTheme.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp), tint = kb.popupText)
+        Column(Modifier.padding(start = 12.dp)) {
+            Text(label, color = kb.popupText, fontSize = 13.sp)
+            if (note != null) {
+                Text(
+                    note,
+                    color = kb.popupText.copy(alpha = 0.65f),
+                    fontSize = 10.sp,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * The app's page: its header card (icon, label, package) with the pin, hide
+ * and App-info actions, and — behind **Open screens inside apps** — every
+ * activity it declares, exported first, the rest dimmed with a lock and shown
+ * only behind a second setting. With the screens switch off the page is the
+ * actions alone; it stays reachable either way, because hiding an app has no
+ * other door.
+ */
+@Composable
+private fun LauncherDetail(
+    state: KeyboardUiState,
+    app: LauncherApp,
+    iconFor: suspend (LauncherApp) -> ImageBitmap?,
+    onActivityTap: (LauncherActivity) -> Unit,
+    onPinToggle: (String) -> Unit,
+    onAppInfo: (LauncherApp) -> Unit,
+    onHideToggle: (String) -> Unit,
+    onNote: (LauncherApp) -> Unit,
+) {
+    val kb = LocalKbTheme.current
+    val detail = state.launcherDetail ?: return
+    val launcher = state.settings.launcher
+    val shown = if (launcher.activityDrilldown) {
+        detail.activities.filter { it.exported || launcher.showNonExported }
+    } else {
+        emptyList()
+    }
+
+    PanelFocusTarget(PanelMode.APP_LAUNCHER, shown.size, 1) {
+        shown.getOrNull(it)?.let(onActivityTap)
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            AppIcon(
+                app, sizeDp = 40, shape = launcherIconShape(launcher.iconShape), iconFor = iconFor,
+            )
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 10.dp),
+            ) {
+                Text(
+                    app.label,
+                    color = kb.suggestionText,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    if (app.otherProfile) {
+                        stringResource(R.string.ime_launcher_work_package, app.packageName)
+                    } else {
+                        app.packageName
+                    },
+                    color = kb.secondaryText,
+                    fontSize = 10.sp,
+                    fontFamily = FontFamily.Monospace,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            val pinned = app.key in launcher.pinned
+            IconHint(
+                stringResource(
+                    if (pinned) R.string.ime_launcher_unpin_action
+                    else R.string.ime_launcher_pin_action,
+                ),
+            ) {
+                Icon(
+                    Icons.Outlined.PushPin,
+                    contentDescription = stringResource(
+                        if (pinned) R.string.ime_launcher_unpin_action
+                        else R.string.ime_launcher_pin_action,
+                    ),
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .clickable { onPinToggle(app.key) }
+                        .padding(8.dp),
+                    tint = if (pinned) kb.toolCircleActiveIcon else kb.toolbarIcon,
+                )
+            }
+            val hidden = app.key in launcher.hidden
+            IconHint(
+                stringResource(
+                    if (hidden) R.string.ime_launcher_unhide_action
+                    else R.string.ime_launcher_hide_action,
+                ),
+            ) {
+                Icon(
+                    if (hidden) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff,
+                    contentDescription = stringResource(
+                        if (hidden) R.string.ime_launcher_unhide_action
+                        else R.string.ime_launcher_hide_action,
+                    ),
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .clickable { onHideToggle(app.key) }
+                        .padding(8.dp),
+                    tint = kb.toolbarIcon,
+                )
+            }
+            IconHint(stringResource(R.string.ime_launcher_app_info_action)) {
+                Icon(
+                    Icons.Outlined.Info,
+                    contentDescription = stringResource(R.string.ime_launcher_app_info_action),
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .clickable { onAppInfo(app) }
+                        .padding(8.dp),
+                    tint = kb.toolbarIcon,
+                )
+            }
+        }
+        launcher.appNotes[app.key]?.let { note ->
+            Text(
+                note,
+                color = kb.suggestionText,
+                fontSize = 12.sp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClickLabel = stringResource(R.string.ime_launcher_note_edit_action)) { onNote(app) }
+                    .padding(horizontal = 14.dp, vertical = 4.dp),
+            )
+        }
+        if (!launcher.activityDrilldown) return@Column
+        Text(
+            stringResource(R.string.ime_launcher_activities_label),
+            color = kb.secondaryText,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier.padding(start = 14.dp, bottom = 2.dp),
+        )
+        if (detail.loading) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(modifier = Modifier.size(24.dp))
+            }
+            return@Column
+        }
+        androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize()) {
+            rowItemsIndexed(shown, key = { _, a -> "${a.packageName}/${a.className}" }) { _, activity ->
+                val launchable = activity.exported && activity.enabled
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onActivityTap(activity) }
+                        .alpha(if (launchable) 1f else 0.45f)
+                        .padding(horizontal = 14.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            activity.label,
+                            color = kb.suggestionText,
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            activity.className,
+                            color = kb.secondaryText,
+                            fontSize = 9.sp,
+                            fontFamily = FontFamily.Monospace,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    if (!launchable) {
+                        Icon(
+                            Icons.Outlined.Lock,
+                            contentDescription =
+                                stringResource(R.string.ime_launcher_not_exported_label),
+                            modifier = Modifier
+                                .size(14.dp)
+                                .padding(start = 2.dp),
+                            tint = kb.secondaryText,
+                        )
+                    }
+                    Spacer(Modifier.width(0.dp))
+                }
+            }
+        }
+    }
+}
+
+/** How long the typing has to pause before a lone match opens; see [AppLauncherPanel]. */
+private const val SOLE_MATCH_SETTLE_MS = 700L

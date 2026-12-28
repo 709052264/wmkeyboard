@@ -104,22 +104,22 @@ object ResidentModels {
         Part(
             "llm", ModelKind.LANGUAGE_MODEL,
             { LocalLlmEngine.loadedModel()?.let { model("llm", ModelKind.LANGUAGE_MODEL, it) } },
-            { Unit },
+            { LocalLlmEngine.release() },
         ),
         Part(
             "whisper", ModelKind.VOICE_TYPING,
             { WhisperEngine.loadedModel()?.let { model("whisper", ModelKind.VOICE_TYPING, it) } },
-            { Unit },
+            { WhisperEngine.release() },
         ),
         Part(
             "whisper_cpp", ModelKind.VOICE_TYPING,
             { WhisperCpp.loadedModel()?.let { model("whisper_cpp", ModelKind.VOICE_TYPING, it) } },
-            { Unit },
+            { WhisperCpp.release() },
         ),
         Part(
             "sherpa", ModelKind.VOICE_TYPING,
             { SherpaEngine.loadedModel()?.let { model("sherpa", ModelKind.VOICE_TYPING, it) } },
-            { withContext(SherpaNative.dispatcher) { Unit } },
+            { withContext(SherpaNative.dispatcher) { SherpaEngine.release() } },
         ),
         Part(
             "omnilingual", ModelKind.VOICE_TYPING,
@@ -134,7 +134,7 @@ object ResidentModels {
         Part(
             "vosk", ModelKind.VOICE_TYPING,
             { VoskEngine.loadedModel()?.let { model("vosk", ModelKind.VOICE_TYPING, it) } },
-            { withContext(VoskNative.dispatcher) { Unit } },
+            { withContext(VoskNative.dispatcher) { VoskEngine.release() } },
         ),
         Part(
             "executorch", ModelKind.VOICE_TYPING,
@@ -160,7 +160,7 @@ object ResidentModels {
                     null
                 }
             },
-            { withContext(SherpaNative.dispatcher) { Unit } },
+            { withContext(SherpaNative.dispatcher) { DictationPunctuation.release() } },
         ),
         Part(
             "denoise", ModelKind.NOISE_REDUCTION,
@@ -187,7 +187,7 @@ object ResidentModels {
                     )
                 }
             },
-            { withContext(MmsSpeech.dispatcher) { Unit } },
+            { withContext(MmsSpeech.dispatcher) { KokoroSpeech.release() } },
         ),
         Part(
             "nllb", ModelKind.TRANSLATION,
@@ -240,7 +240,7 @@ object ResidentModels {
         Part(
             "grammar", ModelKind.GRAMMAR,
             { if (GrammarChecker.isLoaded) LoadedModel("grammar", ModelKind.GRAMMAR, "Harper", null) else null },
-            { Unit },
+            { GrammarChecker.release() },
         ),
         Part(
             "giella_grammar", ModelKind.GRAMMAR,

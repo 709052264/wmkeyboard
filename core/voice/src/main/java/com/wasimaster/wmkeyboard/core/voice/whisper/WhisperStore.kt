@@ -76,6 +76,17 @@ object WhisperStore {
     fun bytesOnDisk(filesDir: File, model: WhisperModel): Long =
         FileDownloader.bytesUnder(modelDir(filesDir, model))
 
+    /**
+     * Resolves the whisperModelId setting to a downloaded model, or null when
+     * nothing is selected or the files are gone.
+     */
+    fun selectedModel(filesDir: File, whisperModelId: String): WhisperModel? {
+        if (whisperModelId.isBlank()) return null
+        WhisperCustomModels.ensure(filesDir)
+        val model = WhisperCatalog.byId(whisperModelId) ?: return null
+        return model.takeIf { isDownloaded(filesDir, it) }
+    }
+
     /** Every catalog model whose files are both on disk, and the user's own whisper.cpp models. */
     fun downloadedModels(filesDir: File): List<WhisperModel> {
         WhisperCustomModels.ensure(filesDir)
@@ -85,6 +96,14 @@ object WhisperStore {
     /** The one downloaded model's id when exactly one exists — the "only model" fallback. */
     fun soleDownloadedId(filesDir: File): String? =
         downloadedModels(filesDir).map { it.id }.singleOrNull()
+
+    /**
+     * The effective model to run: the explicit selection if downloaded, else
+     * the sole downloaded model. Null when none are ready.
+     */
+    fun effectiveModel(filesDir: File, whisperModelId: String): WhisperModel? =
+        selectedModel(filesDir, whisperModelId)
+            ?: soleDownloadedId(filesDir)?.let { WhisperCatalog.byId(it) }
 
     /**
      * The model that should transcribe [languageId] — the language of the layout
@@ -141,10 +160,34 @@ object WhisperStore {
         return downloaded.firstOrNull { it.id == defaultModelId } ?: downloaded.first()
     }
 
+    /**
+     * Directories left by models dropped from the catalog — offered for
+     * cleanup. Never a model the user imported themselves (#1224), read yet or not.
+     */
+    fun orphanDirs(filesDir: File): List<File> {
+        // builtInIds: a LiteRT model hidden while Google's libraries are off is not an orphan.
+        val known = WhisperCatalog.models.map { it.id }.toSet() + WhisperCatalog.builtInIds
+        return rootDir(filesDir).listFiles().orEmpty()
+            .filter {
+                it.isDirectory && it.name !in known && it.name != VOCAB_POOL && !WhisperCustomModels.isCustom(it.name)
+            }
+    }
+
+    fun orphanBytes(filesDir: File): Long =
+        orphanDirs(filesDir).sumOf { dir ->
+            dir.walkBottomUp().filter { it.isFile }.sumOf { it.length() }
+        }
+
+    fun deleteOrphans(filesDir: File) {
+        orphanDirs(filesDir).forEach { it.deleteRecursively() }
+    }
+
     fun delete(filesDir: File, model: WhisperModel) {
         modelDir(filesDir, model).deleteRecursively()
         // An imported model has no download to come back from.
         if (WhisperCustomModels.isCustom(model.id)) WhisperCustomModels.forget(model.id)
     }
 
+    fun totalBytesUsed(filesDir: File): Long =
+        rootDir(filesDir).walkBottomUp().filter { it.isFile }.sumOf { it.length() }
 }

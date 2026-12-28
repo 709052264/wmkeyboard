@@ -72,4 +72,14 @@ class NoteComingUp {
         }.sortedBy { it.reminder.startMillis }
     }
 
+    /** Synchronous [fill] then [entries], for a caller already off the main thread. */
+    fun entriesNow(
+        notes: List<Note>,
+        nowMillis: Long,
+        zone: TimeZone = TimeZone.getDefault(),
+        locale: Locale = Locale.getDefault(),
+    ): List<ComingUpEntry> {
+        fill(notes, zone, locale, prune = true)
+        return entries(notes, nowMillis, zone).orEmpty()
+    }
 }

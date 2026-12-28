@@ -197,7 +197,7 @@ object OfflineTranslation {
 
     fun cancelDownload(context: Context, key: String) {
         when {
-            BergamotTranslator.isBergamotKey(key) -> Unit
+            BergamotTranslator.isBergamotKey(key) -> BergamotTranslator.cancelDownload(context, key)
             NllbTranslator.isNllbKey(key) -> NllbTranslator.cancelDownload(key)
             else -> OnDeviceTranslator.cancelDownload(context, key)
         }
@@ -214,7 +214,7 @@ object OfflineTranslation {
     /** Lets every engine's loaded models go. */
     fun release() {
         OnDeviceTranslator.release()
-        Unit
+        BergamotTranslator.release()
         NllbTranslator.release()
     }
 

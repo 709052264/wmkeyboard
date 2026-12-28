@@ -76,8 +76,16 @@ data class KdeDevice(
 ) {
     fun canSend(type: String): Boolean = paired && reachable && type in accepts
 
+    val canMouse: Boolean get() = canSend(KdeTypes.MOUSEPAD_REQUEST)
     val canMedia: Boolean get() = canSend(KdeTypes.MPRIS_REQUEST)
+    val canVolume: Boolean get() = canSend(KdeTypes.SYSTEMVOLUME_REQUEST)
+    val canRun: Boolean get() = canSend(KdeTypes.RUNCOMMAND_REQUEST)
+    val canPresent: Boolean get() = canSend(KdeTypes.PRESENTER)
     val canShare: Boolean get() = canSend(KdeTypes.SHARE_REQUEST)
+    val canRing: Boolean get() = canSend(KdeTypes.FINDMYPHONE_REQUEST)
+    val canLock: Boolean get() = canSend(KdeTypes.LOCK_REQUEST)
+    val canPing: Boolean get() = canSend(KdeTypes.PING)
+    val canClipboard: Boolean get() = canSend(KdeTypes.CLIPBOARD)
 }
 
 data class KdeBattery(val charge: Int, val charging: Boolean, val low: Boolean)

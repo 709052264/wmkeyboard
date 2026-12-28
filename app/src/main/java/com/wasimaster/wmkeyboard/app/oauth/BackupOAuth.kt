@@ -307,7 +307,7 @@ class OAuthRedirectActivity : Activity() {
 
     private fun route(uri: Uri?) {
         if (uri?.path?.trimEnd('/') == "/mcp") {
-            Unit
+            McpAuth.deliver(this, uri.toString())
         } else {
             BackupOAuth.deliver(this, uri)
         }

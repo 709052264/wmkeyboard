@@ -126,6 +126,30 @@ object ClockEngine {
         }
     }
 
+    /**
+     * Re-arms from a cold process start. The tz database and the phone's
+     * clock may have moved while the process was dead (after a reboot, the
+     * registrations are gone outright), and this app deliberately has no boot
+     * receiver: the keyboard starts at boot anyway, and this runs then.
+     *
+     * Off the main thread, and free when the user never used the clock.
+     */
+    fun rearmOnStart(context: Context) {
+        val app = context.applicationContext
+        if (!ClockStore.exists(app)) return
+        ClockAppEntry.sync(app)
+        thread(name = "clock-rearm", isDaemon = true) {
+            runCatching {
+                val store = ClockStore.get(app)
+                // Timers that ran out while nothing was alive ring now rather
+                // than never: late is better than silent.
+                onTimerWake(app, System.currentTimeMillis(), ringIfDue = true)
+                rearm(app, store.data)
+                ClockNotifications.refresh(app, store.data)
+            }.onFailure { DebugLog.e("Clock", "re-arm at start failed", it) }
+        }
+    }
+
     /** Whether alarms can be registered to the minute (Android 12 and up ask the user). */
     fun canScheduleExact(context: Context): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true

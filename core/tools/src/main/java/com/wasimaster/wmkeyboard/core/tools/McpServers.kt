@@ -143,6 +143,9 @@ object McpServerCodec {
         return runCatching { json.decodeFromString<List<McpServerSpec>>(value) }.getOrDefault(emptyList())
     }
 
+    fun encodeHeaders(headers: Map<String, List<McpHeader>>): String =
+        json.encodeToString(headersSerializer, headers.filterValues { it.isNotEmpty() })
+
     fun decodeHeaders(value: String): Map<String, List<McpHeader>> {
         if (value.isBlank()) return emptyMap()
         return runCatching { json.decodeFromString(headersSerializer, value) }.getOrDefault(emptyMap())

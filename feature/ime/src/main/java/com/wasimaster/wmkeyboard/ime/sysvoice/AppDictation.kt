@@ -250,7 +250,7 @@ class AppDictation(
         if (done) return
         done = true
         main.removeCallbacks(noSpeechCheck)
-        Unit
+        forward?.cancel()
         forward = null
         recorder?.let(::stopRecording)
         liveJob?.cancel()
@@ -429,9 +429,15 @@ class AppDictation(
             is Local.Whisper -> scope.launch(Dispatchers.Default) {
                 runCatching {
                     if (voice.model.ggml) {
-                        Unit
+                        WhisperCpp.warm(
+                            WhisperStore.modelFile(filesDir, voice.model),
+                            WhisperCppPlan.wantsGpu(voice.model, settings.whisper.compute),
+                        )
                     } else {
-                        Unit
+                        WhisperEngine.warm(
+                            WhisperStore.modelFile(filesDir, voice.model),
+                            WhisperStore.vocabFile(filesDir, voice.model),
+                        )
                     }
                 }
             }
@@ -442,8 +448,8 @@ class AppDictation(
                 scope.launch(EtNative.dispatcher) {
                     runCatching {
                         when (voice.model.engine) {
-                            EtEngine.PARAKEET -> Unit
-                            else -> Unit
+                            EtEngine.PARAKEET -> ParakeetEngine.warm(filesDir, voice.model)
+                            else -> MoonshineEngine.warm(filesDir, voice.model)
                         }
                     }
                 }

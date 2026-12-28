@@ -543,4 +543,6 @@ object GoogleHomeMapping {
     private const val FAN_MEDIUM = 66
     private const val LUX_SCALE = 10_000.0
 
+    /** For a reader of the mapping: an entity's live traits are reachable from the backend only. */
+    internal fun JsonElement.asArray(): JsonArray = jsonArray
 }

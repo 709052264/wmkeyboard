@@ -788,7 +788,25 @@ private fun RecentRow(ui: SendUi, upload: SendUpload, onClick: () -> Unit) {
     val now = System.currentTimeMillis()
     val info = ui.uploadInfo[upload.id]
     val gone = upload.expiresAt <= now || (info != null && info.downloads >= info.downloadLimit)
-    Unit
+    ClockCard(Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = 10.dp, vertical = 6.dp), onClick = onClick) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(28.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp)).background(kb.accent.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
+                Icon(fileIcon(upload.type, upload.name), contentDescription = null, tint = kb.accent, modifier = Modifier.size(16.dp))
+            }
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(upload.name, color = kb.chipText, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                MetaText(
+                    listOf(
+                        DateUtils.getRelativeTimeSpanString(upload.createdAt, now, DateUtils.MINUTE_IN_MILLIS).toString(),
+                        if (info != null) pluralStringResource(R.plurals.ime_send_downloads_used, info.downloadLimit, info.downloads, info.downloadLimit) else hostText(upload.instance),
+                        if (gone) stringResource(R.string.ime_send_recent_gone) else stringResource(R.string.ime_send_left_short, durationText(((upload.expiresAt - now) / 1000).coerceAtLeast(0))),
+                    ).joinToString(" · "),
+                )
+            }
+            Icon(Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = null, tint = kb.secondaryText, modifier = Modifier.size(14.dp))
+        }
+    }
 }
 
 // ---- receiving ----
@@ -838,7 +856,23 @@ internal fun ReceiveFace(ui: SendUi, r: ReceiveUi, act: (SendAction) -> Unit) {
                 Spacer(Modifier.height(6.dp))
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     r.saved.forEachIndexed { i, item ->
-                        Unit
+                        ClockCard(Modifier.fillMaxWidth().popIn(i, kb.motion.panels), padding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(fileIcon(item.type, item.name), contentDescription = null, tint = kb.accent, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(item.name, color = kb.chipText, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    if (item.size > 0) MetaText(bytesText(context, item.size))
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    ToolPanelChip(stringResource(R.string.ime_send_open), selected = true) { act(SendAction.OpenReceived(item)) }
+                                    if (ui.hasField && (ui.fieldTakesImages && item.type.startsWith("image/"))) {
+                                        ToolPanelChip(stringResource(R.string.ime_send_insert_file)) { act(SendAction.InsertReceived(item)) }
+                                    }
+                                    ToolPanelChip(stringResource(R.string.ime_send_share_file)) { act(SendAction.ShareReceived(item)) }
+                                }
+                            }
+                        }
                     }
                 }
             }

@@ -510,6 +510,19 @@ internal class KbStepsImpl(override val rule: ComposeTestRule) : KbSteps {
             else rule.onAllNodesWithContentDescription(label, substring = substring).onFirst()
         }
 
+    override fun drag(label: String, dx: Float, dy: Float, holdMillis: Long) {
+        val node = byTextOrDescription(label)
+        node.performTouchInput { down(center) }
+        if (holdMillis > 0) {
+            rule.mainClock.advanceTimeBy(holdMillis)
+            repeat(3) { tick() }
+        }
+        node.performTouchInput {
+            repeat(8) { moveBy(androidx.compose.ui.geometry.Offset(dx / 8, dy / 8)) }
+        }
+        repeat(6) { tick() }
+    }
+
     override fun holdDescription(description: String, millis: Long) {
         val node = rule.onAllNodesWithContentDescription(description, substring = true).onFirst()
         node.performTouchInput { down(center) }

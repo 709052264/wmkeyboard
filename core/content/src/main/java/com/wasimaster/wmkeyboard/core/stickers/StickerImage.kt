@@ -75,6 +75,24 @@ object StickerImage {
     /** WhatsApp's static sticker budget. */
     const val TARGET_BYTES = 100 * 1024
 
+    /**
+     * Long edge the editor decodes to: the size a still is kept at, so an
+     * uncropped edit comes out as big as a plain add would, and still only
+     * 4 MB of heap.
+     */
+    const val EDIT_SIZE = MAX_STILL_SIZE
+
+    /**
+     * Long edge a kept original is stored at — the size the editor decodes to,
+     * with room to spare for a later crop into a corner. A photo straight off
+     * a camera is tens of megapixels and the editor can never use them, so an
+     * original is stored re-encoded rather than byte for byte.
+     */
+    const val ORIGINAL_SIZE = 1536
+
+    /** Quality a kept original is stored at; it is a source, not an output. */
+    private const val ORIGINAL_QUALITY = 82
+
     private val QUALITY_LADDER = intArrayOf(90, 80, 70, 60, 50)
 
     /** Below [QUALITY_LADDER], for a busy picture WhatsApp would still refuse as too big. */
@@ -259,6 +277,64 @@ object StickerImage {
     fun isAnimatedSource(bytes: ByteArray): Boolean =
         detectAnimation(bytes) != null || ApngFrames.isAnimated(bytes) ||
             TgsFrames.isTgs(bytes) || WebmFrames.isWebm(bytes)
+
+    /**
+     * Decodes a still for the editor, at up to [maxSide] on its long edge.
+     *
+     * The same long edge [process] keeps a still at, so an uncropped edit
+     * loses nothing a plain add would have kept.
+     */
+    fun decodeForEditing(bytes: ByteArray, maxSide: Int = EDIT_SIZE): Bitmap? =
+        decodeStill(bytes, maxSide)
+
+    /**
+     * [bytes] re-encoded as the copy the editor re-opens later, or null when
+     * there is nothing worth keeping: an animation (which the editor cannot
+     * touch), an unreadable file, or one over [MAX_SOURCE_BYTES].
+     *
+     * This is a source and never an output, so it is stored at
+     * [ORIGINAL_SIZE] rather than at the sticker canvas: a cut-out redone
+     * from a 512-pixel copy would be a cut-out of a thumbnail. It never
+     * leaves the device — see [StickerPackStore] for where it lives and what
+     * export writes instead.
+     */
+    fun encodeOriginal(bytes: ByteArray): ByteArray? {
+        if (bytes.isEmpty() || bytes.size > MAX_SOURCE_BYTES) return null
+        if (isAnimatedSource(bytes)) return null
+        val source = decodeStill(bytes, ORIGINAL_SIZE) ?: return null
+        val encoded = encodeWebpAt(source, ORIGINAL_QUALITY)
+        source.recycle()
+        return encoded
+    }
+
+    /**
+     * [bitmap] as the copy the editor re-opens later, at up to
+     * [ORIGINAL_SIZE]: for a picture the editor made itself, such as an
+     * upscaled crop, which is what a later edit has to start from.
+     */
+    fun encodeOriginal(bitmap: Bitmap): ByteArray? {
+        val longest = maxOf(bitmap.width, bitmap.height)
+        val sized = if (longest <= ORIGINAL_SIZE) {
+            bitmap
+        } else {
+            val scale = ORIGINAL_SIZE.toFloat() / longest
+            Bitmap.createScaledBitmap(
+                bitmap,
+                (bitmap.width * scale).toInt().coerceAtLeast(1),
+                (bitmap.height * scale).toInt().coerceAtLeast(1),
+                true,
+            )
+        }
+        val encoded = encodeWebpAt(sized, ORIGINAL_QUALITY)
+        if (sized !== bitmap) sized.recycle()
+        return encoded
+    }
+
+    /**
+     * Encodes an edited bitmap as sticker bytes, in whatever shape the edit
+     * left it. Anything past [MAX_STILL_SIZE] is scaled down first.
+     */
+    fun encodeStill(bitmap: Bitmap): ProcessedSticker? = still(bitmap, flattened = false)
 
     /**
      * [bytes] letterboxed into WhatsApp's 512×512 square under its 100 KB

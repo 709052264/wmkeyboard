@@ -175,6 +175,10 @@ object DeviceCalendar {
     fun writableCalendars(context: Context): List<DeviceCalendarInfo> =
         shownCalendars(context, CalendarContract.Calendars.CAL_ACCESS_CONTRIBUTOR)
 
+    /** Every visible calendar, the ones that can only be read (birthdays, a subscription) included. */
+    fun readableCalendars(context: Context): List<DeviceCalendarInfo> =
+        shownCalendars(context, CalendarContract.Calendars.CAL_ACCESS_READ)
+
     private fun shownCalendars(context: Context, access: Int): List<DeviceCalendarInfo> {
         val projection = arrayOf(
             CalendarContract.Calendars._ID,

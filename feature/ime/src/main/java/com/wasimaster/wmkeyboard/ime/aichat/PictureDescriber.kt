@@ -31,6 +31,17 @@ object PictureDescriber {
     /** The longest description asked of a cloud model: a few paragraphs and the picture's text. */
     private const val MAX_TOKENS = 1_200
 
+    /**
+     * Whether [choice] is known to read pictures: what the pickers mark.
+     * A cloud model nothing knows about is not marked, though it is still
+     * sent pictures ([AiVision.sees]).
+     */
+    fun seesPictures(context: Context, settings: KeyboardSettings, choice: AiChatController.ModelChoice): Boolean =
+        when (choice.provider) {
+            AiProvider.ON_DEVICE -> localSees(context, choice.localModelId)
+            else -> settings.aiThrough(choice.rowKey)?.let { AiVision.knows(AiClient.config(it)) == true } == true
+        }
+
     /** An on-device model that reads pictures: a catalog row that does, or an imported GGUF with its projector beside it. */
     fun localSees(context: Context, id: String): Boolean {
         if (id.isBlank()) return false

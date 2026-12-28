@@ -3083,7 +3083,14 @@ private fun ClipboardHistory(
                     } else {
                         { ClipEntityIcons(parts, callbacks) }
                     }
-                    Unit
+                    NotePassageCard(
+                        hit,
+                        index,
+                        onInsert = callbacks.actions.onNotePassage,
+                        onOpen = callbacks.actions.onNotePassageOpen,
+                        focused = index == focused,
+                        trailing = partButtons,
+                    )
                 }
             }
             if (clipsLabel) {

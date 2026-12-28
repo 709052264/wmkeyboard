@@ -55,6 +55,8 @@ object BergamotCatalog {
         /** What the download costs. */
         val downloadBytes: Long get() = files.sumOf { it.size }
 
+        /** What it takes on the phone once unpacked. */
+        val storedBytes: Long get() = files.sumOf { it.rawSize }
     }
 
     private fun f(kind: Kind, name: String, path: String, size: Long, sha256: String, rawSize: Long, rawSha256: String) =

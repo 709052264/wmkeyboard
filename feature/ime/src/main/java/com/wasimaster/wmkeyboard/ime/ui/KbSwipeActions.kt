@@ -13,6 +13,10 @@ import com.wasimaster.wmkeyboard.core.ui.SwipeActionColors
 import com.wasimaster.wmkeyboard.core.ui.SwipeActionsRow
 import com.wasimaster.wmkeyboard.core.ui.SwipeTone
 
+/** Delete behind a keyboard panel's row, in red whatever the theme. */
+internal fun kbDeleteSwipeAction(label: String, onDelete: () -> Unit) =
+    SwipeAction(Icons.Outlined.Delete, label, SwipeTone.DESTRUCTIVE, onDelete)
+
 /**
  * A panel row (a chat, a note, a countdown) that slides toward the start to
  * show [actions] behind it, in the keyboard's own colours rather than the

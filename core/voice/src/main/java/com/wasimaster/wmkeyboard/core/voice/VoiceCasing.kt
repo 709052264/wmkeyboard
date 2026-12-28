@@ -35,6 +35,13 @@ import com.wasimaster.wmkeyboard.core.script.WordParts
 object VoiceCasing {
 
     /**
+     * How much text before the caret [startsSentence] wants to see: a
+     * terminator, whatever closed the quote or bracket in front of it, and
+     * the space the last utterance left behind — `said."' ` is seven.
+     */
+    const val CONTEXT_CHARS = 8
+
+    /**
      * [text] with its opening capital lowered unless [sentenceStart] says the
      * caret sits where a sentence begins, and with every *later* sentence in
      * it opened with a capital.
@@ -178,6 +185,29 @@ object VoiceCasing {
             i--
         }
         return letters == 1
+    }
+
+    /**
+     * Whether a phrase landing at the caret opens a sentence, judged from
+     * [before] — the last [CONTEXT_CHARS] characters in front of it, or fewer
+     * when the field holds fewer.
+     *
+     * Nothing in front of the caret is the plainest sentence start there is,
+     * and so is a line of its own. Otherwise the last thing written has to
+     * have ended a sentence: a full stop in whatever script wrote it, behind
+     * whatever closed the quote or the bracket.
+     */
+    fun startsSentence(before: CharSequence?): Boolean {
+        if (before.isNullOrEmpty()) return true
+        val blanks = before.takeLastWhile { it.isWhitespace() }
+        // A phrase on a line of its own starts a sentence whatever ended the
+        // line above it.
+        if (blanks.any { it == '\n' || it == '\r' }) return true
+        var i = before.length - blanks.length - 1
+        // Nothing but blanks in front of the caret: the field starts here.
+        if (i < 0) return true
+        while (i >= 0 && before[i] in CLOSERS) i--
+        return i >= 0 && before[i] in TERMINATORS
     }
 
     /** "I", or a contraction of it: I'm, I'll, I've, I'd, with either apostrophe. */

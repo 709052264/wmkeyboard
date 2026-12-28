@@ -16,6 +16,8 @@ object KokoroVoices {
 
     const val PACKAGE = "kokoro-int8-multi-lang-v1_0"
     const val URL = "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/$PACKAGE.tar.bz2"
+    const val ARCHIVE_BYTES = 132_353_410L
+    const val ARCHIVE_SHA256 = "72c347230107ef8a31098ec4d468a605244beef5f1ed00db97efa13518800653"
 
     const val MODEL = "model.int8.onnx"
     const val VOICES = "voices.bin"
@@ -40,6 +42,8 @@ object KokoroVoices {
         /** "Heart", "Michael": the name without its accent-and-gender prefix. */
         val label: String get() = name.substringAfter('_').replaceFirstChar { it.titlecase(Locale.ROOT) }
 
+        /** Kokoro's names start `af_`/`am_` (American), `bf_`/`bm_` (British), `zf_`/`zm_` (Mandarin); f or m for the voice. */
+        val female: Boolean get() = name.getOrNull(1) == 'f'
     }
 
     /**

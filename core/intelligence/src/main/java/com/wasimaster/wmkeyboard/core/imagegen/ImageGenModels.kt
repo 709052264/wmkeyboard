@@ -208,6 +208,7 @@ object ImageGenModels {
     const val NPU_VAE = "vae.bin"
     const val NPU_METADATA = "metadata.json"
 
+
     /**
      * The spec the NPU builds run with: Stable Diffusion 1.5's own schedule
      * ("leading" timesteps, never above 951, which the UNet's quantised

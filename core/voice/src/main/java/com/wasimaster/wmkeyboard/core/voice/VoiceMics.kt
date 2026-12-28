@@ -89,6 +89,17 @@ object VoiceMics {
     }
 
     /**
+     * The microphone Android records from when nobody asks for one: a wired
+     * or USB headset before the phone's own, never Bluetooth. A guess for the
+     * system recognizer, which records out of sight; the keyboard's own
+     * capture asks its recorder instead.
+     */
+    fun autoDevice(context: Context): AudioDeviceInfo? {
+        val all = inputs(context)
+        return listOf(WIRED, USB, PHONE).firstNotNullOfOrNull { kind -> all.firstOrNull { kindOf(it) == kind } }
+    }
+
+    /**
      * Calls [onChange] on the main thread whenever a microphone is plugged in
      * or taken away, and once straight after [start] with what is there now.
      */

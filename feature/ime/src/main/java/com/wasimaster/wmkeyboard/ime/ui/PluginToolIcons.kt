@@ -49,6 +49,14 @@ val InstalledPlugin.toolColor: Color?
     get() = tool.colorArgb?.let { Color(it.toInt()) }
 
 /**
+ * The plugins that can be tools right now, by id: on, drawing a panel, with
+ * the plugin system on. What [com.wasimaster.wmkeyboard.ime.KeyboardUiState.pluginTools]
+ * holds; reads the store's list, which is in memory.
+ */
+fun livePluginTools(store: PluginStore): Map<String, PluginToolFace> =
+    if (!store.subsystemEnabled()) emptyMap() else store.panelPlugins().associate { it.id to pluginToolFace(it) }
+
+/**
  * A plugin's own icon, from its manifest's `tool.icon`: a Material Symbols name
  * looked up in [SymbolNames] (`kitchen`, `directions_transit`), or
  * `assets/<file>.svg`, a one-colour 24×24 drawing in the plugin's archive.

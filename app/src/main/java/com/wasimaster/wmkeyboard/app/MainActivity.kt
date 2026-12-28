@@ -64,7 +64,9 @@ import com.wasimaster.wmkeyboard.app.resources.ResourcesScreen
 import com.wasimaster.wmkeyboard.app.storage.storageRoute
 import com.wasimaster.wmkeyboard.app.language.appLanguageSplitCompat
 import com.wasimaster.wmkeyboard.app.launcher.LauncherAppIcons
+import com.wasimaster.wmkeyboard.app.launcher.LauncherAppIconsScreen
 import com.wasimaster.wmkeyboard.app.launcher.LauncherCombos
+import com.wasimaster.wmkeyboard.app.launcher.LauncherCombosScreen
 import com.wasimaster.wmkeyboard.app.lock.AppLockSecretPrompt
 import com.wasimaster.wmkeyboard.app.lock.AppLockTargets
 import com.wasimaster.wmkeyboard.app.lock.BiometricAppLock
@@ -73,6 +75,7 @@ import com.wasimaster.wmkeyboard.app.lock.LockedRoute
 import com.wasimaster.wmkeyboard.app.lock.LockTarget
 import com.wasimaster.wmkeyboard.app.lock.AppLockSettingsScreen
 import com.wasimaster.wmkeyboard.app.media.MusicApps
+import com.wasimaster.wmkeyboard.app.media.MusicAppsScreen
 import com.wasimaster.wmkeyboard.app.review.ReviewPrompt
 import com.wasimaster.wmkeyboard.app.updates.LocalAppUpdater
 import com.wasimaster.wmkeyboard.app.updates.MissingLink
@@ -531,8 +534,8 @@ class MainActivity : FragmentActivity() {
         val repository = com.wasimaster.wmkeyboard.core.settings.SettingsRepository(applicationContext)
         lifecycleScope.launch {
             repository.setKdeEnabled(true)
-            Unit
-            Unit
+            com.wasimaster.wmkeyboard.ime.kdeconnect.KdeConnectHub.attach(applicationContext)
+            com.wasimaster.wmkeyboard.ime.kdeconnect.KdeConnectHub.applySettings(repository.settings.first().kdeConnect)
             com.wasimaster.wmkeyboard.ime.kdeconnect.KdeConnectHub.pairByCode(link)
         }
     }
@@ -1264,7 +1267,11 @@ private fun SettingsNavGraph(
                     onAsk = { question ->
                         // The page search was opened over, so "this page"
                         // means something in the question (#1798).
-                        Unit
+                        com.wasimaster.wmkeyboard.app.assistant.SettingsAssistantSession.hand(
+                            question,
+                            navController.previousBackStackEntry
+                                ?.let { com.wasimaster.wmkeyboard.app.assistant.AssistantPage.of(it) },
+                        )
                         navController.navigate("settings_assistant")
                     },
                     onOpen = { result ->
@@ -2176,7 +2183,7 @@ private fun SettingsNavGraph(
                 route = TODO_ROUTE,
                 actions = { ToolTuckButton(ToolbarTool.TODO, TODO_ROUTE) },
             ) {
-                Unit
+                TodoListScreen(repository, settings)
             }
         }
         composable("sticker_packs") {
@@ -2206,7 +2213,7 @@ private fun SettingsNavGraph(
                 { navController.goBack() },
                 route = "plugins",
             ) {
-                Unit
+                PluginsScreen(repository, settings) { route -> navController.navigate(route) }
             }
         }
         composable("plugin/{pluginId}") { entry ->
@@ -2216,7 +2223,9 @@ private fun SettingsNavGraph(
                 { navController.goBack() },
                 route = pluginRoute(pluginId),
             ) {
-                Unit
+                PluginDetailScreen(pluginId, repository, settings, onNavigate = { route -> navController.navigate(route) }) {
+                    navController.goBack()
+                }
             }
         }
         composable("plugin_ide") {
@@ -2231,7 +2240,11 @@ private fun SettingsNavGraph(
         // Its own Scaffold rather than SettingsScreen, for the room the code
         // needs; AiChatScreen is the precedent.
         composable("plugin_ide/{draftId}") { entry ->
-            Unit
+            PluginIdeScreen(
+                draftId = entry.arguments?.getString("draftId").orEmpty(),
+                onBack = { navController.goBack() },
+                reduceMotion = settings.watch { it.reduceMotion },
+            )
         }
         // The optional `add` argument carries a repository URL from a
         // wmkeyboard://repo link; it pre-fills the add dialog, which is still
@@ -2439,7 +2452,7 @@ private fun SettingsNavGraph(
         // Every snippet as one text document (gap list item 33). Its own
         // Scaffold, like the scheme editor below: it needs the height.
         composable(SNIPPETS_TEXT_ROUTE) {
-            Unit
+            SnippetTextScreen(settings) { navController.goBack() }
         }
         composable(DOUBLE_PINYIN_CUSTOM_ROUTE) {
             DoublePinyinSchemeScreen(repository, settings) { navController.goBack() }
@@ -2582,7 +2595,7 @@ private fun SettingsNavGraph(
                 route = "expander",
                 subtitle = stringResource(R.string.expander_intro_info),
             ) {
-                Unit
+                SnippetSettings(repository, settings) { navController.navigate(it) }
             }
         }
         composable("expander/folder/{folderId}") { backStackEntry ->
@@ -2592,7 +2605,11 @@ private fun SettingsNavGraph(
                 { navController.goBack() },
                 route = snippetFolderRoute(folderId),
             ) {
-                Unit
+                SnippetFolderScreen(
+                    folderId,
+                    onNavigate = { navController.navigate(it) },
+                    onGone = { navController.goBack() },
+                )
             }
         }
         // The Add button on a folder's page. A route rather than an argument on
@@ -2607,7 +2624,7 @@ private fun SettingsNavGraph(
                 stringResource(R.string.rows_snippet_new_title),
                 { if (navController.previousBackStackEntry != null) backDispatcher?.onBackPressed() ?: navController.goBack() },
             ) {
-                Unit
+                SnippetEditor(settings, 0L, folderId) { navController.goBack() }
             }
         }
         composable("expander/edit/{snippetId}") { backStackEntry ->
@@ -2622,7 +2639,7 @@ private fun SettingsNavGraph(
                 { if (navController.previousBackStackEntry != null) backDispatcher?.onBackPressed() ?: navController.goBack() },
                 route = snippetEditRoute(snippetId),
             ) {
-                Unit
+                SnippetEditor(settings, snippetId) { navController.goBack() }
             }
         }
         composable("ai") {
@@ -3226,7 +3243,7 @@ private fun HomeScreen(
             // it. The card owns its own gap and padding: put away for the day,
             // it takes no room at all.
             if (settings.watch { ToolbarTool.VOCABULARY in it.enabledTools && it.vocabulary.wordOfTheDayCard }) {
-                Unit
+                VocabDailyCard(settings, onNavigate)
             }
             // One list drives this screen and the search index's root entries,
             // so a row cannot exist on one and not the other.

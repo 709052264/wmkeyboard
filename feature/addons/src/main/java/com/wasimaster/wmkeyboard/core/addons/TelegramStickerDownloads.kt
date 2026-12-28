@@ -52,11 +52,24 @@ import java.util.concurrent.atomic.AtomicReference
  */
 object TelegramStickerDownloads {
 
+    sealed interface SetOutcome {
+        data class Ok(val set: TelegramStickerSet) : SetOutcome
+
+        /** Telegram has no set by that name. */
+        data object NotFound : SetOutcome
+
+        /** Telegram refused the token: mistyped, or revoked in @BotFather. */
+        data object BadToken : SetOutcome
+
+        data class Failed(val error: Throwable) : SetOutcome
+    }
+
     /** What [import] is doing, for the progress line. */
     enum class Phase { DOWNLOADING, ADDING }
 
     private const val CACHE_DIR = "telegram_stickers"
     private const val MAX_STICKER_BYTES = 3L * 1024 * 1024
+    private const val MAX_CACHE_BYTES = 32L * 1024 * 1024
     private const val PARALLEL_DOWNLOADS = 4
     private const val HTTP_BAD_REQUEST = 400
     private const val HTTP_UNAUTHORIZED = 401
@@ -90,10 +103,38 @@ object TelegramStickerDownloads {
     /** The address a link's confirm names: where the requests go. Carries no token. */
     fun hostUrl(): String = base()
 
+    private fun setUrl(token: String, name: String): String =
+        "${base()}/bot$token/getStickerSet?name=${ToolHttp.encode(name)}"
+
     private fun fileInfoUrl(token: String, fileId: String): String =
         "${base()}/bot$token/getFile?file_id=${ToolHttp.encode(fileId)}"
 
     private fun fileUrl(token: String, path: String): String = "${base()}/file/bot$token/$path"
+
+    /** Asks Telegram for the set called [name]. Blocking. */
+    fun stickerSet(token: String, name: String): SetOutcome {
+        val key = TelegramStickerSet.tokenOrNull(token) ?: return SetOutcome.BadToken
+        if (!TelegramStickerSet.isSetName(name)) return SetOutcome.NotFound
+        return try {
+            val body = ToolHttp.get(
+                setUrl(key, name),
+                source = NetSource.TELEGRAM_STICKERS,
+                route = "/bot{token}/getStickerSet",
+            )
+            TelegramStickerSet.parse(body)?.let { SetOutcome.Ok(it) } ?: SetOutcome.NotFound
+        } catch (e: ToolHttpException) {
+            // The Bot API answers a set it does not have with 400
+            // (STICKERSET_INVALID), a wrong token with 401, and a token that
+            // is not even shaped like one with 404.
+            when (e.status) {
+                HTTP_BAD_REQUEST -> SetOutcome.NotFound
+                HTTP_UNAUTHORIZED, HTTP_NOT_FOUND -> SetOutcome.BadToken
+                else -> SetOutcome.Failed(e)
+            }
+        } catch (e: IOException) {
+            SetOutcome.Failed(e)
+        }
+    }
 
     /** One sticker of [setName], from the cache or the network. Blocking. */
     @Throws(IOException::class)
@@ -337,4 +378,15 @@ object TelegramStickerDownloads {
         return File(File(cacheDir, CACHE_DIR), setName.lowercase()).apply { mkdirs() }
     }
 
+    /** Deletes the least recently used cached files once the cache passes its cap. */
+    fun trimCache(cacheDir: File) {
+        val files = File(cacheDir, CACHE_DIR).walkTopDown().filter { it.isFile }.toList()
+        var total = files.sumOf { it.length() }
+        if (total <= MAX_CACHE_BYTES) return
+        for (file in files.sortedBy { it.lastModified() }) {
+            if (total <= MAX_CACHE_BYTES) break
+            total -= file.length()
+            file.delete()
+        }
+    }
 }

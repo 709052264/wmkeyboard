@@ -26,6 +26,7 @@ enum class MediaSendMode { IMAGE, STICKER }
  */
 enum class MediaSwitcher { OFF, TOP, BOTTOM }
 
+
 /**
  * A tool that can live on the top toolbar. Tools not in
  * [KeyboardSettings.toolbarTools] wait in the toolbox panel; the user drags
@@ -434,6 +435,7 @@ fun isSupportedTool(tool: ToolbarTool): Boolean = when {
     else -> true
 }
 
+
 /**
  * Tools no preset turns on, not even "Everything" or the all-on default a
  * fresh install starts from: the user switches them on by hand or not at all.
@@ -672,19 +674,6 @@ private fun isStrippedTool(tool: ToolbarTool): Boolean = when (tool) {
     ToolbarTool.REMOTE,
     ToolbarTool.BROWSER,
     ToolbarTool.TRANSLATE,
-    ToolbarTool.SNIPPETS,
-    ToolbarTool.TODO,
-    ToolbarTool.TRACKPAD,
-    ToolbarTool.DICTIONARY,
-    ToolbarTool.SYMBOLS,
-    ToolbarTool.SCREENSHOT,
-    ToolbarTool.TIMESTAMP,
-    ToolbarTool.PLUGINS,
-    ToolbarTool.SYSTEM_BACK,
-    ToolbarTool.SYSTEM_HOME,
-    ToolbarTool.SYSTEM_RECENTS,
-    ToolbarTool.SYSTEM_NOTIFICATIONS,
-    ToolbarTool.SYSTEM_QUICK_SETTINGS,
     ToolbarTool.AI,
     ToolbarTool.AI_REPLY,
     ToolbarTool.VOICE,

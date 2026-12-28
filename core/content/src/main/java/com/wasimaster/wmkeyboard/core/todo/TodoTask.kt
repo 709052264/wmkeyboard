@@ -55,6 +55,7 @@ data class TodoTask(
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val snoozedUntil: Long? = null,
 ) {
+    val isSubtask: Boolean get() = parentId != null
 
     /** Open and past its due time. An all-day task is overdue from the day after. */
     fun overdue(now: Long): Boolean {

@@ -32,6 +32,11 @@ class IrSignal(val carrierHz: Int, val pattern: IntArray) {
  */
 object IrCodes {
 
+    /** The protocol names a parsed code may carry, as Flipper's files spell them. */
+    val Protocols: Set<String> = setOf(
+        "NEC", "NECext", "Samsung32", "SIRC", "SIRC15", "SIRC20", "RC5", "RC5X", "RC6", "Kaseikyo", "RCA",
+    )
+
     /** The longest burst Android accepts in one transmit call. */
     private const val MAX_TOTAL_US = 2_000_000L
 
@@ -57,6 +62,8 @@ object IrCodes {
         val times = parts[2].split(',', ' ').mapNotNull { it.trim().toIntOrNull() }.filter { it > 0 }
         return fromTimes(carrier, times)
     }
+
+    fun rawCode(carrierHz: Int, times: List<Int>): String = "raw:$carrierHz:" + times.joinToString(",")
 
     /** A signal from timings that may start with a gap or run long: the gap goes, the tail is cut at Android's limit. */
     fun fromTimes(carrierHz: Int, times: List<Int>): IrSignal? {
@@ -265,6 +272,76 @@ object IrCodes {
     /** An imported file's buttons, sorted onto the pad and the extras. */
     class Imported(val codes: Map<String, String>, val extra: List<IrButton>) {
         val isEmpty: Boolean get() = codes.isEmpty() && extra.isEmpty()
+    }
+
+    /**
+     * A Flipper Zero `.ir` file: blocks of `name:`, `type: parsed` with
+     * protocol/address/command, or `type: raw` with frequency/data. The first
+     * button that means a pad key takes it (a later alias keeps its own chip);
+     * blocks this build cannot send are dropped.
+     */
+    fun parseFlipper(text: String): Imported {
+        val blocks = ArrayList<Map<String, String>>()
+        var current: MutableMap<String, String>? = null
+        for (rawLine in text.lineSequence()) {
+            val line = rawLine.trim()
+            if (line.isEmpty() || line.startsWith("#")) {
+                current?.let { blocks += it }
+                current = null
+                continue
+            }
+            val colon = line.indexOf(':')
+            if (colon <= 0) continue
+            val key = line.substring(0, colon).trim().lowercase()
+            val value = line.substring(colon + 1).trim()
+            if (key == "name") {
+                current?.let { blocks += it }
+                current = mutableMapOf("name" to value)
+            } else {
+                current?.put(key, value)
+            }
+        }
+        current?.let { blocks += it }
+        val codes = LinkedHashMap<String, String>()
+        val extra = ArrayList<IrButton>()
+        for (b in blocks) {
+            val name = b["name"]?.takeIf { it.isNotBlank() } ?: continue
+            val code = flipperCode(b) ?: continue
+            val key = keyFor(name)
+            if (key != null && key.name !in codes) codes[key.name] = code else extra += IrButton(name.replace('_', ' '), code)
+        }
+        return Imported(codes, extra.distinctBy { it.name.lowercase() }.take(MAX_EXTRA))
+    }
+
+    private fun flipperCode(b: Map<String, String>): String? = when (b["type"]?.lowercase()) {
+        "parsed" -> {
+            val protocol = b["protocol"]
+            val address = b["address"]?.let(::littleEndian)
+            val command = b["command"]?.let(::littleEndian)
+            if (protocol in Protocols && address != null && command != null) {
+                "$protocol:${address.toString(16)}:${command.toString(16)}"
+            } else {
+                null
+            }
+        }
+        "raw" -> {
+            val carrier = b["frequency"]?.toDoubleOrNull()?.toInt() ?: 38000
+            val times = b["data"]?.split(WHITESPACE)?.mapNotNull { it.toIntOrNull() }.orEmpty()
+            if (times.isNotEmpty() && fromTimes(carrier, times) != null) rawCode(carrier, times) else null
+        }
+        else -> null
+    }
+
+    /** `07 00 00 00` → 7: Flipper writes its fields as little-endian bytes. */
+    private fun littleEndian(hex: String): Long? {
+        val parts = hex.trim().split(WHITESPACE).filter { it.isNotEmpty() }
+        if (parts.isEmpty() || parts.size > 8) return null
+        var value = 0L
+        parts.forEachIndexed { i, part ->
+            val byte = part.toIntOrNull(16) ?: return null
+            value = value or (byte.toLong() and 0xFF shl (8 * i))
+        }
+        return value
     }
 
     /**

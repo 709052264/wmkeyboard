@@ -165,6 +165,9 @@ class VoiceInputEngine(private val context: Context) {
         context.packageManager.getApplicationInfo(packageName, 0).flags and ApplicationInfo.FLAG_SYSTEM != 0
     }.getOrDefault(false)
 
+    /** False on devices without any recognizer to ask (no GMS). */
+    fun isAvailable(): Boolean = VoiceRoutes.plan(phone(allowOnDevice = true)).isNotEmpty()
+
     /**
      * Starts one utterance session; results stream to [listener]. Prefers
      * the on-device recognizer (API 31+): faster, offline, and it skips the
@@ -542,6 +545,8 @@ class VoiceInputEngine(private val context: Context) {
 
     // ---- on-device model management (API 33+) ----
 
+    enum class ModelCheckResult { UNSUPPORTED, INSTALLED, DOWNLOADABLE, PENDING }
+
     interface ModelDownloadCallback {
         fun onProgress(percent: Int)
 
@@ -556,6 +561,59 @@ class VoiceInputEngine(private val context: Context) {
         fun onScheduled()
 
         fun onError()
+    }
+
+    /**
+     * Asks the on-device recognizer whether [languageTag]'s model is
+     * installed, downloadable, or mid-download. UNSUPPORTED on Android 12L
+     * and below (the query API is 33+), without an on-device recognizer,
+     * or for languages it can't serve at all.
+     */
+    fun checkOnDeviceModel(languageTag: String, onResult: (ModelCheckResult) -> Unit) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            !SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
+        ) {
+            onResult(ModelCheckResult.UNSUPPORTED)
+            return
+        }
+        val checker = SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
+        checker.checkRecognitionSupport(
+            recognizerIntent(languageTag),
+            ContextCompat.getMainExecutor(context),
+            object : RecognitionSupportCallback {
+                override fun onSupportResult(recognitionSupport: RecognitionSupport) {
+                    checker.destroy()
+                    // Installed under another region only: ask for that
+                    // region from now on, and give the on-device recognizer
+                    // back a language it was written off for after being
+                    // asked for the region it did not have.
+                    val installed = recognitionSupport.installedOnDeviceLanguages.matchTag(languageTag)
+                    if (installed != null && !installed.equals(languageTag, ignoreCase = true)) {
+                        if (onDeviceTags.put(languageTag, installed) != installed) {
+                            deaf -= VoiceRoute.OnDevice to languageTag
+                        }
+                    } else {
+                        onDeviceTags -= languageTag
+                    }
+                    onResult(
+                        when {
+                            recognitionSupport.installedOnDeviceLanguages
+                                .containsTag(languageTag) -> ModelCheckResult.INSTALLED
+                            recognitionSupport.pendingOnDeviceLanguages
+                                .containsTag(languageTag) -> ModelCheckResult.PENDING
+                            recognitionSupport.supportedOnDeviceLanguages
+                                .containsTag(languageTag) -> ModelCheckResult.DOWNLOADABLE
+                            else -> ModelCheckResult.UNSUPPORTED
+                        },
+                    )
+                }
+
+                override fun onError(error: Int) {
+                    checker.destroy()
+                    onResult(ModelCheckResult.UNSUPPORTED)
+                }
+            },
+        )
     }
 
     /** Downloads [languageTag]'s on-device model via the system recognizer. */
@@ -603,6 +661,20 @@ class VoiceInputEngine(private val context: Context) {
             deaf -= VoiceRoute.OnDevice to languageTag
             callback.onScheduled()
         }
+    }
+
+    /** Locale-tag membership, tolerating region differences (bn ~ bn-BD). */
+    private fun List<String>.containsTag(tag: String): Boolean = matchTag(tag) != null
+
+    /**
+     * The listed tag for [tag]'s language: [tag] itself when it is listed,
+     * else the first one of the same language in another region (es-US for
+     * es-ES), else null.
+     */
+    private fun List<String>.matchTag(tag: String): String? {
+        firstOrNull { it.equals(tag, ignoreCase = true) }?.let { return it }
+        val language = tag.substringBefore('-')
+        return firstOrNull { it.substringBefore('-').equals(language, ignoreCase = true) }
     }
 
     /** Stop capturing and let the recognizer deliver its final result. */

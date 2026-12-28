@@ -245,6 +245,22 @@ private fun OptionChip(mark: String, @StringRes description: Int, selected: Bool
 internal fun firstMatchFrom(matches: List<TextRange>, caret: Int): Int =
     matches.indexOfFirst { it.min >= caret }.let { if (it < 0) 0 else it }
 
+/** Every one of [spans] renamed to [name] as one edit, the caret kept on the same name. */
+internal fun renameEdit(text: String, spans: List<TextRange>, name: String, caret: Int): CodeTextEdit? {
+    if (spans.isEmpty()) return null
+    val sorted = spans.sortedBy { it.min }
+    val changes = sorted.map { it to name }
+    var shift = 0
+    for (span in sorted) {
+        when {
+            span.max <= caret -> shift += name.length - span.length
+            span.min < caret -> return mergeEdits(text, changes, TextRange(span.min + shift + (caret - span.min).coerceAtMost(name.length)))
+            else -> break
+        }
+    }
+    return mergeEdits(text, changes, TextRange(caret + shift))
+}
+
 /** The line a typed number names in a document of [lines] lines, read in any script's digits, or null. */
 internal fun parseLineNumber(input: String, lines: Int): Int? {
     val digits = input.trim()

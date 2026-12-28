@@ -81,12 +81,18 @@ class GalleryPickActivity : ComponentActivity() {
         @Volatile
         private var dynPending: Uri? = null
 
+        /** Hands over (and clears) the picture last picked for a dynamic sticker's photo slot. */
+        fun consumeDynSticker(): Uri? = synchronized(pending) { dynPending.also { dynPending = null } }
+
         /** One photo for a dynamic sticker or meme template; see [consumeDynSticker]. */
         fun dynStickerIntent(context: Context): Intent =
             Intent(context, GalleryPickActivity::class.java)
                 .putExtra(EXTRA_DYN, true)
                 .putExtra(EXTRA_LIMIT, 1)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+        /** Hands over (and clears) the picture last picked for the keyboard's document scanner. */
+        fun consumeDoc(): Uri? = synchronized(pending) { docPending.also { docPending = null } }
 
         /** One photo of a page for the keyboard's document scanner; see [consumeDoc]. */
         fun docIntent(context: Context): Intent =
@@ -95,6 +101,9 @@ class GalleryPickActivity : ComponentActivity() {
                 .putExtra(EXTRA_LIMIT, 1)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
+        /** Hands over (and clears) the picture last picked for the text reader. */
+        fun consumeOcr(): Uri? = synchronized(pending) { ocrPending.also { ocrPending = null } }
+
         /** One photo for the text reader to read; see [consumeOcr]. */
         fun ocrIntent(context: Context): Intent =
             Intent(context, GalleryPickActivity::class.java)
@@ -102,12 +111,18 @@ class GalleryPickActivity : ComponentActivity() {
                 .putExtra(EXTRA_LIMIT, 1)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
+        /** Hands over (and clears) the picture last picked for the QR scanner. */
+        fun consumeQr(): Uri? = synchronized(pending) { qrPending.also { qrPending = null } }
+
         /** One photo for the QR scanner to read; see [consumeQr]. */
         fun qrIntent(context: Context): Intent =
             Intent(context, GalleryPickActivity::class.java)
                 .putExtra(EXTRA_QR, true)
                 .putExtra(EXTRA_LIMIT, 1)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+        /** Hands over (and clears) the picture last picked for the camera tool. */
+        fun consumeCamera(): Uri? = synchronized(pending) { cameraPending.also { cameraPending = null } }
 
         /** One photo for the camera tool's confirm step; see [consumeCamera]. */
         fun cameraIntent(context: Context): Intent =

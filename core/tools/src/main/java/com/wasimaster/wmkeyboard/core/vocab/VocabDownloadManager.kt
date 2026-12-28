@@ -80,6 +80,9 @@ object VocabDownloadManager {
 
     private val _translationStates = MutableStateFlow<Map<String, DownloadStatus>>(emptyMap())
 
+    /** `"<packId>/<code>"` → status for translation sidecars. */
+    val translationStates: StateFlow<Map<String, DownloadStatus>> = _translationStates.asStateFlow()
+
     private val _completions = MutableSharedFlow<String>(extraBufferCapacity = 32)
 
     /** Emits a pack id once its file (or a sidecar of it) landed on disk. */
@@ -160,6 +163,16 @@ object VocabDownloadManager {
             for (code in entry.translationCodes) {
                 setTranslation(translationKey(entry.id, code), DownloadStatus.NotDownloaded)
             }
+        }
+    }
+
+    fun deleteTranslation(filesDir: File, entry: VocabCatalogEntry, code: String) {
+        val key = translationKey(entry.id, code)
+        cancel(key)
+        setTranslation(key, DownloadStatus.NotDownloaded)
+        scope.launch {
+            VocabPacks.translationFile(filesDir, entry.langId, entry.id, code).delete()
+            _completions.tryEmit(entry.id)
         }
     }
 

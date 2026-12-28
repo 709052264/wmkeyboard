@@ -78,6 +78,7 @@ object JyutpingComposer : Composer {
         CjkLearning.adjust(NAMESPACE, cand.reading, cand.text, cand.text, adjustment)
     }
 
+
     /** A candidate word and the number of input chars (tone digits included) it covers. */
     private data class Cand(val text: String, val consumed: Int, val reading: String)
 

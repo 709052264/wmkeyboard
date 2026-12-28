@@ -739,7 +739,7 @@ internal fun TrackpadPanelHost(state: KeyboardUiState, callbacks: PanelLayoutCal
         PanelLayoutGrid(
             state, state.panelLayout(PanelKind.TRACKPAD), callbacks, onClose,
             fields = { kind ->
-                if (kind == PanelFieldKind.TRACKPAD) Unit
+                if (kind == PanelFieldKind.TRACKPAD) TrackpadField(state.settings.trackpad, callbacks.trackpad)
             },
             modifier = Modifier.fillMaxSize(),
         )
@@ -771,7 +771,7 @@ internal fun HandwritingPanelHost(
             state, state.panelLayout(PanelKind.HANDWRITING), callbacks, onClose,
             fields = { kind ->
                 if (kind == PanelFieldKind.HANDWRITING_CANVAS) {
-                    Unit
+                    HandwritingCanvasField(state, onStroke, onUndoStroke, onDownloadModel, callbacks.onLayoutSelect)
                 }
             },
             modifier = Modifier.fillMaxSize(),

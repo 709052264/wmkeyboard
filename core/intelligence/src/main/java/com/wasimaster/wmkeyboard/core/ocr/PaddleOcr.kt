@@ -121,7 +121,7 @@ object PaddleOcr {
         // else is not the pair of files this reader was written for.
         if (keys == null || keys.size != bridge.recognizerClasses) {
             runCatching { bridge.close() }
-            Unit
+            OcrPacks.markBroken(filesDir, PaddleOcrModel.PACK)
             throw TesseractException(TesseractException.Reason.PACK_BROKEN, "the PaddleOCR models would not load")
         }
         runtime = bridge

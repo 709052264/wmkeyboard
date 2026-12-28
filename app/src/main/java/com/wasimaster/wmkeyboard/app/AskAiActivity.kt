@@ -86,12 +86,28 @@ class AskAiActivity : FragmentActivity() {
             val settings = rememberLiveSettings(stored, deviceForm) ?: return@setContent
             val context = LocalContext.current
             val keep = settings.watch { it.ai.keepChats }
-            LaunchedEffect(keep) { Unit }
+            LaunchedEffect(keep) { AiChatController.applyPersistSetting(context, keep) }
             AppTheme(settings) {
                 CompositionLocalProvider(LocalAppLock provides appLock) {
                     AskAiSheet(onClose = ::finish) {
                         LockedRoute("ai_chat", onCancel = ::finish) {
-                            Unit
+                            AiChatScreen(
+                                settings = settings,
+                                conversationId = -1L,
+                                onBack = ::finish,
+                                onOpenAiSettings = ::openAiSettings,
+                                initialAttachment = ask.attachment,
+                                attachmentLabel = ask.label,
+                                initialDraft = intent?.getStringExtra(EXTRA_DRAFT).orEmpty(),
+                                sendDraft = intent?.getBooleanExtra(EXTRA_SEND_SPOKEN, false) == true,
+                                spokenTag = intent?.getStringExtra(EXTRA_SPOKEN_TAG).orEmpty(),
+                                inSheet = true,
+                                notice = if (ask.screenMissing) {
+                                    { ScreenReadingNotice() }
+                                } else {
+                                    null
+                                },
+                            )
                         }
                     }
                     AppLockSecretPrompt(appLock)
@@ -113,6 +129,15 @@ class AskAiActivity : FragmentActivity() {
          */
         const val EXTRA_SEND_SPOKEN = "com.wasimaster.wmkeyboard.askai.SEND_SPOKEN"
         const val EXTRA_SPOKEN_TAG = "com.wasimaster.wmkeyboard.askai.SPOKEN_TAG"
+    }
+
+    private fun openAiSettings() {
+        startActivity(
+            Intent(this, MainActivity::class.java)
+                .putExtra(MainActivity.EXTRA_OPEN_TOOL, ToolbarTool.AI.name)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+        finish()
     }
 
     /** What the sheet opens with. */
@@ -208,6 +233,33 @@ private fun AskAiSheet(onClose: () -> Unit, content: @Composable () -> Unit) {
             content()
         }
     }
+}
+
+/** Under the model chips when the AI button found no screen to send: how to let it. */
+@Composable
+private fun ScreenReadingNotice() {
+    val context = LocalContext.current
+    Row(
+        modifier = Modifier.padding(start = 16.dp, end = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            stringResource(R.string.ask_ai_screen_off),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+        )
+        TextButton(onClick = { openScreenReadingDisclosure(context) }) {
+            Text(stringResource(R.string.ask_ai_screen_off_action))
+        }
+    }
+}
+
+private fun openScreenReadingDisclosure(context: Context) {
+    context.startActivity(
+        SpecialAccessActivity.intent(context, SpecialAccess.SCREEN_CONTENT)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+    )
 }
 
 /** How much of the screen the sheet takes, from the bottom. */

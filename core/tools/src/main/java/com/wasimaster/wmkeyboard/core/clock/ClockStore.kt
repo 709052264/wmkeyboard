@@ -90,5 +90,7 @@ class ClockStore internal constructor(private val file: File?) {
         internal fun fileFor(context: Context): File =
             File(context.applicationContext.createDeviceProtectedStorageContext().filesDir, FILE_PATH)
 
+        /** For tests: a store with no file behind it. */
+        fun inMemory(): ClockStore = ClockStore(null)
     }
 }

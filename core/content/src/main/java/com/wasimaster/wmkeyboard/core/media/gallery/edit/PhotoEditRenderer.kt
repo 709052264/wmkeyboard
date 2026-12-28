@@ -110,7 +110,7 @@ object PhotoEditRenderer {
             canvas.drawBitmap(overlay, 0f, 0f, null)
             overlay.recycle()
         }
-        for (s in edit.stickers) if (s.id != skip) Unit
+        for (s in edit.stickers) if (s.id != skip) drawSticker(canvas, s, w, h, short, stickers)
         for (t in edit.texts) if (t.id != skip) drawText(canvas, t, w, h, short)
         return out
     }

@@ -94,7 +94,7 @@ object AddonReconciler {
         for ((key, record) in store.installed()) {
             if (adoptPackFolder(snippets, key, record)) moved = true
         }
-        if (moved) Unit
+        if (moved) snippets.save()
     }
 
     /** One record's share of [adoptPackFolders]; true when it moved anything. */
@@ -115,7 +115,7 @@ object AddonReconciler {
         val name = record.name.trim().ifBlank { key.substringAfterLast('/') }
         if (name.isBlank()) return false
         val folder = snippets.addFolder(name)
-        for (snippet in own) Unit
+        for (snippet in own) snippets.moveToFolder(snippet.id, folder.id)
         return true
     }
 }

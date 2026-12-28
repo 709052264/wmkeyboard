@@ -2341,6 +2341,7 @@ sealed interface AiChatAction {
     data class UndoMemory(val messageIndex: Int, val useIndex: Int) : AiChatAction
 }
 
+
 /**
  * One message the user has added to a drafted reply's context (#234), and
  * everything needed to put it back afterwards.
@@ -2462,6 +2463,12 @@ data class AiReplyUi(
 
     /** Pictures being sent as pictures. */
     val images: List<ReplyEntry> get() = entries.filter { it.image }
+
+    /** Some of the conversation came from a screenshot, as a picture or as its lines. */
+    val hasShots: Boolean get() = entries.any { it.image || it.fromShot != null }
+
+    /** How many messages read as noise rather than words. */
+    val unclearCount: Int get() = entries.count { it.unclear }
 
     /** The conversation as the prompt builder wants it. */
     fun context(source: ReplySource = ReplySource.TYPED, app: String? = null): ReplyContext =
@@ -3560,6 +3567,7 @@ data class WordSpell(
             if (length in 1 until s.length && Character.isHighSurrogate(s[length - 1])) length - 1 else length
     }
 }
+
 
 /** A word [WordSpell] is composing (#1190): its [keys], and where their reading starts in the draft. */
 data class SpellRun(val start: Int, val keys: String)
@@ -6154,6 +6162,7 @@ data class TodoDueChip(val id: Long, val text: String)
 
 /** What the due task chip was asked to do. */
 enum class TodoChipAction { OPEN, DONE, SNOOZE, CLOSE }
+
 
 /** The keyboard-owned tools' text boxes, held by [KeyboardUiState.toolText]. */
 data class ToolTextEntries(

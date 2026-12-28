@@ -40,6 +40,9 @@ internal object MlKitRecognizers {
     /** The bundled Latin reader's library, fetched on demand with native delivery. */
     const val OCR_LIBRARY = "mlkit_google_ocr_pipeline"
 
+    /** The barcode reader's library, the same way. */
+    const val BARCODE_LIBRARY = "barhopper_v3"
+
     /**
      * Whether [script]'s reader can run now. Only the bundled Latin reader
      * has a library of its own; the others are Play services'. On a build
@@ -53,4 +56,10 @@ internal object MlKitRecognizers {
     suspend fun awaitReady(script: MlKitScript): Boolean =
         script != MlKitScript.LATIN || (FeatureModules.scanner.awaitInstalled() && NativeDelivery.preload(OCR_LIBRARY))
 
+    /** Whether the barcode reader can run now. */
+    fun barcodeReady(): Boolean = FeatureModules.scanner.installed && NativeDelivery.preload(BARCODE_LIBRARY)
+
+    /** True when [failure] means Play services is still downloading the model. */
+    fun isDownloading(failure: Throwable?): Boolean =
+        failure is MlKitException && failure.errorCode == MlKitException.UNAVAILABLE
 }

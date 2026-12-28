@@ -41,6 +41,66 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 /**
+ * Reduce background noise: Off, Light (RNNoise) or Strong (DPDFNet on ONNX
+ * Runtime). Strong is listed only where the build has the runtime; picked,
+ * it shows its model's download row, and runs as Light until the model is
+ * here.
+ */
+@Composable
+internal fun VoiceDenoiseSetting(repository: SettingsRepository, settings: LiveSettings, scope: CoroutineScope) {
+    val level = settings.watch { it.whisper.denoise }
+    val strongShipped = StrongDenoise.runtimeShipped
+    Column(modifier = Modifier.fillMaxWidth()) {
+        ChoiceSetting(
+            R.string.voice_denoise_title,
+            subtitle = stringResource(R.string.voice_denoise_subtitle),
+            info = stringResource(R.string.voice_denoise_info),
+            options = listOf(
+                VoiceDenoise.OFF to stringResource(R.string.voice_denoise_off),
+                VoiceDenoise.LIGHT to stringResource(R.string.voice_denoise_light),
+                VoiceDenoise.STRONG to stringResource(R.string.voice_denoise_strong),
+            ).filter { (option, _) -> option != VoiceDenoise.STRONG || strongShipped || option == level },
+            selected = level,
+            default = SettingsDefaults.whisper.denoise,
+            detail = { option ->
+                when (option) {
+                    VoiceDenoise.LIGHT -> ChoiceDetail(stringResource(R.string.voice_denoise_light_desc), Icons.Outlined.AutoFixNormal)
+                    VoiceDenoise.STRONG -> ChoiceDetail(stringResource(R.string.voice_denoise_strong_desc), Icons.Outlined.AutoFixHigh)
+                    else -> ChoiceDetail(stringResource(R.string.voice_denoise_off_desc), Icons.Outlined.Block)
+                }
+            },
+        ) { scope.launch { repository.setVoiceDenoise(it) } }
+        if (level == VoiceDenoise.STRONG) {
+            if (strongShipped) {
+                OnnxModuleBanner(settings)
+                StrongDenoiseModelRow(settings)
+            } else {
+                CaptionText(stringResource(R.string.voice_denoise_strong_not_in_build))
+            }
+        }
+    }
+}
+
+/** The Strong level's model: download, progress, delete. */
+@Composable
+private fun StrongDenoiseModelRow(settings: LiveSettings) {
+    val filesDir = LocalContext.current.filesDir
+    val status by StrongDenoise.status.collectAsState()
+    LaunchedEffect(Unit) { StrongDenoise.refresh(filesDir) }
+    OnnxModelRow(
+        settings = settings,
+        title = stringResource(R.string.voice_denoise_model_title),
+        status = status,
+        ready = stringResource(R.string.voice_denoise_model_ready, formatBytes(StrongDenoise.BYTES)),
+        missing = stringResource(R.string.voice_denoise_model_missing, formatBytes(StrongDenoise.BYTES)),
+        bytes = StrongDenoise.BYTES,
+        onDownload = { StrongDenoise.download(filesDir) },
+        onCancel = StrongDenoise::cancel,
+        onDelete = { StrongDenoise.delete(filesDir) },
+    )
+}
+
+/**
  * One downloadable model of a voice feature that runs on ONNX Runtime, as a
  * row: download, progress, delete. Downloading also asks for the runtime's
  * module, since a model with nothing to run it on would leave the feature

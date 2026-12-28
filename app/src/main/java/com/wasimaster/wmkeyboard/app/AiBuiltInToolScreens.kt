@@ -171,9 +171,155 @@ private val AiToolGroup.infoRes: Int
         AiToolGroup.ACTION -> R.string.toolai_ai_builtin_action_group_info
     }
 
+/**
+ * The keyboard's own tools a model may use (#698), each with the same Run /
+ * Ask / Off an MCP server's tools have, grouped by what they touch.
+ */
+@Composable
+internal fun AiBuiltInToolSettings(
+    repository: SettingsRepository,
+    settings: LiveSettings,
+) {
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val searchReady = settings.watch { hasSearchKey(it) }
+    val kdeOn = settings.watch { it.kdeConnect.enabled }
+    val haOn = settings.watch { it.homeAssistant.enabled && it.homes().isNotEmpty() }
+    val locationBuilt = remember { LocationAccess.declared(context) }
+    val meaningOn = settings.watch { it.semanticSearch.enabled }
+    val meaningStates by SemanticDownloads.states.collectAsState()
+    val meaningReady = remember(meaningOn, meaningStates) { meaningOn && SemanticModels.SUPPORTED && Embeddings.available(context) }
+    val calendarAddOn = settings.watch { s ->
+        AiTools.builtIn(AiTools.ADD_CALENDAR_EVENT)?.let { AiTools.policyOf(it, s.ai.toolPolicies) } != McpToolPolicy.OFF
+    }
+    for (group in AiToolGroup.entries) {
+        val tools = AiTools.builtIns.filter { it.group == group && it.name in builtInToolText }
+        if (tools.isEmpty()) continue
+        SettingsGroup(stringResource(group.titleRes), info = stringResource(group.infoRes)) {
+            for (tool in tools) {
+                // The same test the runner makes: a tool with nothing behind
+                // it is not offered, so it gets no row either.
+                val shown = when (tool.name) {
+                    AiTools.IMAGE_SEARCH -> searchReady
+                    AiTools.SEND_TO_PC -> kdeOn
+                    AiTools.HOME_ASSISTANT, AiTools.HOME_ASSISTANT_STATES -> haOn
+                    AiTools.CURRENT_LOCATION -> locationBuilt
+                    AiTools.SEARCH_CLIPBOARD -> meaningReady
+                    else -> true
+                }
+                // A build without location has no setting that would bring it back.
+                val possible = tool.name != AiTools.CURRENT_LOCATION || locationBuilt
+                item(visible = shown, key = tool.name, waitsOnSetting = possible) {
+                    val policy = settings.watch { AiTools.policyOf(tool, it.ai.toolPolicies) }
+                    BuiltInToolRow(tool, policy) { picked ->
+                        scope.launch { repository.setAiToolPolicy(tool.name, picked) }
+                    }
+                }
+                if (tool.name == AiTools.ADD_CALENDAR_EVENT) {
+                    item(visible = calendarAddOn, key = "calendar_mode") {
+                        CalendarModeRows(repository, settings)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * How the model's calendar adds land (#698): in the calendar app's own editor
+ * for the user to save, or straight in the calendar. The second asks for
+ * WRITE_CALENDAR, through the disclosure, and then which calendar to use.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CalendarModeRows(repository: SettingsRepository, settings: LiveSettings) {
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val mode = settings.watch { it.ai.toolCalendarMode }
+    val canWrite = rememberGrantState { DeviceCalendar.canWrite(it) }
+    var granted by remember { mutableStateOf(false) }
+    val request = rememberDisclosedPermissionRequest(PermissionDisclosures.CALENDAR_WRITE) { granted = true }
+    val writable = canWrite || granted
+    WmRow(
+        title = stringResource(R.string.toolai_ai_builtin_calendar_mode_title),
+        icon = SettingsRowIcons[R.string.toolai_ai_builtin_calendar_mode_title],
+        highlightKey = R.string.toolai_ai_builtin_calendar_mode_title,
+        supporting = {
+            Column {
+                Text(stringResource(R.string.toolai_ai_builtin_calendar_mode_subtitle))
+                val modes = AiCalendarMode.entries
+                SingleChoiceSegmentedButtonRow(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp),
+                ) {
+                    modes.forEachIndexed { index, choice ->
+                        SegmentedButton(
+                            selected = mode == choice,
+                            onClick = {
+                                scope.launch { repository.setAiToolCalendarMode(choice) }
+                                if (choice == AiCalendarMode.DIRECT && !writable) request()
+                            },
+                            shape = SegmentedButtonDefaults.itemShape(index, modes.size),
+                            label = { Text(stringResource(choice.labelRes), maxLines = 1) },
+                        )
+                    }
+                }
+                if (mode == AiCalendarMode.DIRECT && !writable) {
+                    TextButton(onClick = request) {
+                        Text(stringResource(R.string.toolai_ai_builtin_calendar_allow_action))
+                    }
+                }
+                if (mode == AiCalendarMode.DIRECT && writable) {
+                    val calendars = remember(writable) { DeviceCalendar.writableCalendars(context) }
+                    val chosen = settings.watch { it.ai.toolCalendarId }
+                    val shownId = calendars.firstOrNull { it.id == chosen }?.id ?: calendars.firstOrNull()?.id
+                    if (calendars.isEmpty()) {
+                        Text(
+                            stringResource(R.string.toolai_ai_builtin_calendar_none),
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
+                    } else {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.padding(top = 8.dp),
+                        ) {
+                            for (calendar in calendars) {
+                                FilterChip(
+                                    selected = calendar.id == shownId,
+                                    onClick = { scope.launch { repository.setAiToolCalendarId(calendar.id) } },
+                                    label = { Text(calendar.name.ifBlank { calendar.account }, maxLines = 1) },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+    )
+}
+
 private val AiCalendarMode.labelRes: Int
     @StringRes get() = when (this) {
         AiCalendarMode.OPEN_APP -> R.string.toolai_ai_builtin_calendar_mode_open_label
         AiCalendarMode.DIRECT -> R.string.toolai_ai_builtin_calendar_mode_direct_label
     }
 
+/** How many of the keyboard's own tools a model is offered: the count on the row that opens the screen. */
+internal fun builtInToolsOn(policies: Map<String, McpToolPolicy>): Int =
+    AiTools.builtIns.count { AiTools.policyOf(it, policies) != McpToolPolicy.OFF }
+
+@Composable
+private fun BuiltInToolRow(tool: AiBuiltInTool, policy: McpToolPolicy, onPick: (McpToolPolicy) -> Unit) {
+    val text = builtInToolText.getValue(tool.name)
+    WmRow(
+        title = stringResource(text.title),
+        highlightKey = text.title,
+        supporting = {
+            Column {
+                Text(stringResource(text.subtitle))
+                ToolPolicyChoices(policy, onPick, Modifier.padding(top = 8.dp))
+            }
+        },
+    )
+}

@@ -346,7 +346,7 @@ internal class SendController(
 
             is SendAction.PickDevice -> _state.update { it.copy(nearby = it.nearby.copy(targetId = action.deviceId)) }
             is SendAction.SendNearby -> sendNearby(action.deviceId)
-            SendAction.RefreshDevices -> Unit
+            SendAction.RefreshDevices -> KdeConnectHub.refresh()
             is SendAction.PairDevice -> KdeConnectHub.engine?.requestPair(action.deviceId)
             is SendAction.AcceptPair -> KdeConnectHub.engine?.acceptPair(action.deviceId)
             is SendAction.RejectPair -> KdeConnectHub.engine?.cancelPair(action.deviceId)
@@ -1111,13 +1111,13 @@ internal class SendController(
 
     /** Whether the KDE Connect engine is wanted for this tool right now, and whether it should look for strangers. */
     private fun syncHub() {
-        Unit
+        KdeConnectHub.attach(app)
         val s = _state.value
         val wanted = (open && s.mode == SendMode.NEARBY && s.nearbyAvailable) || directHeld || outgoingActive()
         peerHub.sync(open && s.mode == SendMode.NEARBY && s.nearbyAvailable, host.settings)
         KdeConnectHub.batch {
-            if (wanted) Unit else Unit
-            Unit
+            if (wanted) KdeConnectHub.hold(KdeConnectHub.Reason.NEARBY) else KdeConnectHub.release(KdeConnectHub.Reason.NEARBY)
+            KdeConnectHub.setBrowsing(KdeConnectHub.Reason.NEARBY, wanted && open)
         }
         if (wanted && hubJob?.isActive != true) {
             hubJob = scope.launch { KdeConnectHub.events.collect(::onHubEvent) }

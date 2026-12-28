@@ -1073,7 +1073,7 @@ private fun PluginToolsGroup(
                             PluginToolPlace.SECOND_ROW -> R.string.plugins_tile_second_row
                         },
                     ),
-                    leading = { Unit },
+                    leading = { PluginIcon(plugin, tint = plugin.toolColor ?: MaterialTheme.colorScheme.onSurfaceVariant) },
                     trailing = {
                         Switch(
                             checked = place != PluginToolPlace.NONE,

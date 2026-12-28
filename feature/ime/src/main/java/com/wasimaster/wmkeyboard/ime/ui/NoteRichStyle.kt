@@ -190,6 +190,78 @@ object NoteRichStyle {
     private const val HIGHLIGHT_ALPHA = 0.45f
 
     /**
+     * The bullets, task boxes, quote bars and divider rules of [styled], in
+     * the gutters its prefixes leave, and its styled underlines. [layout]
+     * must be of [styled]'s text.
+     */
+    fun DrawScope.drawDecorations(styled: Styled, layout: TextLayoutResult, ink: Color, dim: Color, accent: Color) {
+        val length = layout.layoutInput.text.length
+        for (g in styled.gutters) {
+            val line = g.line
+            if (line.start > length) continue
+            val visual = layout.getLineForOffset(line.start.coerceAtMost(length))
+            val top = layout.getLineTop(visual)
+            val bottom = layout.getLineBottom(visual)
+            val mid = (top + bottom) / 2
+            when (line.kind) {
+                LineKind.DIVIDER -> drawLine(
+                    dim.copy(alpha = dim.alpha * 0.6f),
+                    Offset(0f, mid),
+                    Offset(size.width, mid),
+                    strokeWidth = 1.dp.toPx(),
+                )
+                LineKind.QUOTE -> {
+                    val lastVisual = layout.getLineForOffset(line.end.coerceAtMost(length))
+                    val x = layout.getHorizontalPosition(line.start.coerceAtMost(length), true) + 2.dp.toPx()
+                    drawLine(dim, Offset(x, top + 2.dp.toPx()), Offset(x, layout.getLineBottom(lastVisual) - 2.dp.toPx()), strokeWidth = 2.5.dp.toPx(), cap = StrokeCap.Round)
+                }
+                LineKind.BULLET, LineKind.TODO -> {
+                    val left = layout.getHorizontalPosition(line.start.coerceAtMost(length), true)
+                    val right = layout.getHorizontalPosition(line.contentStart.coerceAtMost(length), true)
+                    val unit = (right - left) / (line.indent + 1)
+                    val cx = right - unit / 2
+                    if (line.kind == LineKind.BULLET) {
+                        drawCircle(ink, radius = 2.5.dp.toPx(), center = Offset(cx, mid))
+                    } else {
+                        val box = minOf(16.dp.toPx(), bottom - top - 2.dp.toPx())
+                        val tl = Offset(cx - box / 2, mid - box / 2)
+                        if (line.checked) {
+                            drawRoundRect(accent, topLeft = tl, size = androidx.compose.ui.geometry.Size(box, box), cornerRadius = androidx.compose.ui.geometry.CornerRadius(3.dp.toPx()))
+                            val tick = Path().apply {
+                                moveTo(tl.x + box * 0.22f, tl.y + box * 0.52f)
+                                lineTo(tl.x + box * 0.42f, tl.y + box * 0.72f)
+                                lineTo(tl.x + box * 0.78f, tl.y + box * 0.3f)
+                            }
+                            drawPath(tick, Color.White, style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round))
+                        } else {
+                            drawRoundRect(
+                                ink.copy(alpha = ink.alpha * 0.7f), topLeft = tl, size = androidx.compose.ui.geometry.Size(box, box),
+                                cornerRadius = androidx.compose.ui.geometry.CornerRadius(3.dp.toPx()), style = Stroke(width = 1.5.dp.toPx()),
+                            )
+                        }
+                    }
+                }
+                else -> Unit
+            }
+        }
+        for (u in styled.underlines) drawStyledUnderline(layout, u.start, u.end, u.style, u.color ?: ink)
+    }
+
+    /** The task line whose box is under [position], as its index into [Styled.read]'s lines, or null. */
+    fun taskAt(styled: Styled, layout: TextLayoutResult, position: Offset): Int? {
+        val length = layout.layoutInput.text.length
+        for ((index, line) in styled.read.lines.withIndex()) {
+            if (line.kind != LineKind.TODO || line.start > length) continue
+            val visual = layout.getLineForOffset(line.start)
+            if (position.y < layout.getLineTop(visual) || position.y > layout.getLineBottom(visual)) continue
+            val left = layout.getHorizontalPosition(line.start, true)
+            val right = layout.getHorizontalPosition(line.contentStart.coerceAtMost(length), true)
+            if (position.x >= minOf(left, right) - 8f && position.x <= maxOf(left, right) + 4f) return index
+        }
+        return null
+    }
+
+    /**
      * A styled underline under `[start, end)` of [layout]'s text: a wave, dots,
      * dashes or two lines, one stroke per line of text the range wraps over.
      */

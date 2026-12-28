@@ -46,6 +46,7 @@ enum class ShellKind { NONE, SHIZUKU, ROOT }
  */
 object ShellAccess {
 
+    private const val SHIZUKU_PACKAGE = "moe.shizuku.privileged.api"
     private const val REQUEST_CODE = 0x5e11
     private const val BIND_TIMEOUT_MS = 5_000L
     private const val ROOT_TIMEOUT_MS = 10_000L
@@ -111,6 +112,20 @@ object ShellAccess {
     }
 
     fun shizukuRunning(): Boolean = runCatching { Shizuku.pingBinder() }.getOrDefault(false)
+
+    fun shizukuInstalled(context: Context): Boolean =
+        runCatching { context.packageManager.getPackageInfo(SHIZUKU_PACKAGE, 0) }.isSuccess
+
+    /** Opens Shizuku's grant prompt; [shizukuGranted] flips when the user answers. */
+    fun requestShizuku(): Request = runCatching {
+        if (!shizukuRunning() || Shizuku.isPreV11()) return Request.UNAVAILABLE
+        when {
+            Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED -> refresh()
+            Shizuku.shouldShowRequestPermissionRationale() -> return Request.DENIED_FOR_GOOD
+            else -> Shizuku.requestPermission(REQUEST_CODE)
+        }
+        Request.ASKED
+    }.getOrDefault(Request.UNAVAILABLE)
 
     /**
      * Whether an `su` binary is on the usual paths. Says nothing about whether

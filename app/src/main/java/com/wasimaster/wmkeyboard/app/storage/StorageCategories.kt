@@ -100,6 +100,7 @@ import com.wasimaster.wmkeyboard.core.voice.executorch.EtDownloadManager
 import com.wasimaster.wmkeyboard.core.voice.executorch.EtEngine
 import com.wasimaster.wmkeyboard.core.voice.executorch.EtStore
 import com.wasimaster.wmkeyboard.core.voice.futoswipe.FutoSwipe
+import com.wasimaster.wmkeyboard.core.voice.speech.KokoroDownloads
 import com.wasimaster.wmkeyboard.core.voice.speech.KokoroVoices
 import com.wasimaster.wmkeyboard.core.voice.speech.MmsVoices
 import com.wasimaster.wmkeyboard.core.voice.whisper.WhisperCatalog
@@ -660,7 +661,7 @@ internal object StorageCategories {
                 } else if (item.id == DENOISE_ITEM_ID) {
                     StrongDenoise.delete(env.roots.files)
                 } else if (item.id == PUNCTUATION_ITEM_ID) {
-                    Unit
+                    DictationPunctuation.deleteAll(env.roots.files)
                 } else if (item.id == VAD_ITEM_ID) {
                     VadModels.deleteAll(env.roots.files)
                 } else if (item.id.startsWith(ET_ITEM_PREFIX)) {
@@ -669,26 +670,26 @@ internal object StorageCategories {
                 } else if (item.id.startsWith(MMS_ITEM_PREFIX)) {
                     item.files.forEach { it.deleteRecursively() }
                 } else if (item.id == KOKORO_ITEM_ID) {
-                    Unit
+                    KokoroDownloads.delete(env.roots.files)
                 } else {
                     // The selection goes first: the keyboard must never be pointed
                     // at a model file that is about to disappear.
                     env.repository.clearWhisperModelAssignments(item.id)
                     item.files.forEach { it.deleteRecursively() }
-                    Unit
+                    WhisperDownloadManager.refresh(env.roots.files)
                 }
             },
             clearOf = { env ->
                 WhisperCatalog.models.forEach { env.repository.clearWhisperModelAssignments(it.id) }
                 env.repository.setWhisperModelId("")
                 emptyOut(WhisperStore.rootDir(env.roots.files))
-                Unit
+                WhisperDownloadManager.refresh(env.roots.files)
                 WhistleModelDownloadManager.delete(env.roots.files)
                 EtCatalog.models.forEach { EtDownloadManager.delete(env.roots.files, it) }
                 emptyOut(MmsVoices.rootDir(env.roots.files))
-                Unit
+                KokoroDownloads.delete(env.roots.files)
                 StrongDenoise.delete(env.roots.files)
-                Unit
+                DictationPunctuation.deleteAll(env.roots.files)
                 VadModels.deleteAll(env.roots.files)
             },
         ),
@@ -746,12 +747,12 @@ internal object StorageCategories {
             },
             deleteOne = { env, item ->
                 item.files.forEach { it.deleteRecursively() }
-                Unit
+                LocalLlmDownloadManager.refresh(env.roots.files)
             },
             clearOf = { env ->
                 env.repository.setAiLocalModelId("")
                 aiModelDirs(env.roots.files).forEach { it.deleteRecursively() }
-                Unit
+                LocalLlmDownloadManager.refresh(env.roots.files)
             },
         ),
         // "Larger next-word model": its models, or what a download has of one.
@@ -991,14 +992,14 @@ internal object StorageCategories {
                 val model = ImageGenModels.Catalog.byId(item.id)
                 when {
                     item.id == UPSCALER_ITEM -> UpscaleModels.dir(env.roots.noBackupFiles).deleteRecursively()
-                    model != null -> Unit
-                    else -> Unit
+                    model != null -> ImageGenDownloads.delete(env.context, model)
+                    else -> ImageGenImport.delete(env.context, item.id)
                 }
             },
             clearOf = { env ->
-                ImageGenModels.Catalog.entries.forEach { Unit }
+                ImageGenModels.Catalog.entries.forEach { ImageGenDownloads.cancel(it) }
                 ImageGenModels.root(env.roots.noBackupFiles).deleteRecursively()
-                Unit
+                ImageGenDownloads.refresh(env.context)
             },
         ),
         StorageCategory(
@@ -1039,11 +1040,11 @@ internal object StorageCategories {
                 )
                 tesseract + paddle
             },
-            deleteOne = { env, item -> Unit },
+            deleteOne = { env, item -> OcrPacks.delete(env.roots.files, item.id) },
             clearOf = { env ->
-                OcrPacks.downloaded(env.roots.files).forEach { Unit }
+                OcrPacks.downloaded(env.roots.files).forEach { OcrPacks.delete(env.roots.files, it) }
                 // Also a Paddle download cut short, whose files are not yet a pack.
-                Unit
+                OcrPacks.delete(env.roots.files, PaddleOcrModel.PACK)
             },
         ),
         StorageCategory(
@@ -1562,13 +1563,13 @@ internal object StorageCategories {
                 val name = item.files.firstOrNull()?.name
                 withContext(Dispatchers.Main) {
                     when (name) {
-                        WEBVIEW_DIR -> Unit
-                        BrowserStore.TABS_FILE -> Unit
-                        else -> Unit
+                        WEBVIEW_DIR -> BrowserData.clear(env.context)
+                        BrowserStore.TABS_FILE -> BrowserStore.saveTabs(env.context, emptyList())
+                        else -> BrowserStore.clearHistory(env.context)
                     }
                 }
             },
-            clearOf = { env -> withContext(Dispatchers.Main) { Unit } },
+            clearOf = { env -> withContext(Dispatchers.Main) { BrowserData.clear(env.context) } },
         ),
         StorageCategory(
             id = "clipboard",

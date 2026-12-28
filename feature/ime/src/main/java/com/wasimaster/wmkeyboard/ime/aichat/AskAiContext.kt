@@ -65,6 +65,12 @@ object AskAiContext {
         if (body.isNotBlank()) append('\n').append(body.trim())
     }
 
+    /** What the Wikipedia panel calls an article in a selection's frame. */
+    fun wikipediaSource(title: String): String = "the Wikipedia article \"$title\""
+
+    /** What the notes read view calls a note in a selection's frame; [title] is blank for an untitled one. */
+    fun noteSource(title: String): String = if (title.isBlank()) "one of the user's notes" else "the user's note \"$title\""
+
     /** Dictionary entries for one word, every meaning numbered as the panel shows it. */
     fun dictionary(entries: List<DictEntry>): String = buildString {
         for ((index, entry) in entries.withIndex()) {
@@ -87,6 +93,8 @@ object AskAiContext {
         }
     }
 
+    fun dictionarySource(word: String): String = "the dictionary entry for \"$word\""
+
     /** A vocabulary card: the word, how it sounds, its senses and where it came from. */
     fun vocabulary(word: VocabWord, ipa: String?): String = buildString {
         append("Vocabulary word: ").append(word.word)
@@ -102,6 +110,8 @@ object AskAiContext {
         if (word.antonyms.isNotEmpty()) append("\nAntonyms: ").append(word.antonyms.take(12).joinToString(", "))
         word.etymology?.takeIf { it.isNotBlank() }?.let { append("\nEtymology: ").append(it.trim()) }
     }
+
+    fun vocabularySource(word: String): String = "the vocabulary card for \"$word\""
 
     /**
      * One issue the grammar checker found: what it says, the words it

@@ -43,6 +43,10 @@ object NoteOutline {
     fun hasContent(lines: List<Line>, section: Section): Boolean =
         (section.line + 1..section.lastLine).any { !blank(lines[it]) }
 
+    /** The innermost section [line] is in, its own when it is a heading; null before the first heading. */
+    fun sectionOf(sections: List<Section>, line: Int): Section? =
+        sections.lastOrNull { line >= it.line && line <= it.lastLine }
+
     /**
      * Which lines the folded headings hide. [folded] holds headings by line;
      * one that has no section any more hides nothing. A section's trailing
@@ -105,6 +109,10 @@ object NoteOutline {
     fun foldKeys(source: String, lines: List<Line>, folded: Set<Int>): Set<String> =
         headingKeys(source, lines).filterKeys { it in folded }.values.toSet()
 
+    /** The headings of [source] that [keys] name; see [foldKeys]. */
+    fun foldedBy(source: String, lines: List<Line>, keys: Set<String>): Set<Int> =
+        if (keys.isEmpty()) emptySet() else headingKeys(source, lines).filterValues { it in keys }.keys.toSet()
+
     private fun headingKeys(source: String, lines: List<Line>): Map<Int, String> {
         val seen = HashMap<Int, Int>()
         val out = HashMap<Int, String>()
@@ -114,6 +122,34 @@ object NoteOutline {
             val nth = seen.getOrDefault(hash, 0)
             seen[hash] = nth + 1
             out[k] = "$hash.$nth"
+        }
+        return out
+    }
+
+    /** While a line in [from]..[to] is at the top of the screen, the heading on [heading] stays above it. */
+    data class Sticky(val heading: Int, val from: Int, val to: Int)
+
+    /**
+     * Where a heading stays in view while what is under it scrolls: the lines
+     * up to the next heading of any level, or with [listsOnly] each list
+     * among them. None overlap, and they are in the note's order.
+     */
+    fun stickies(source: String, lines: List<Line>, listsOnly: Boolean): List<Sticky> {
+        val out = ArrayList<Sticky>()
+        var k = 0
+        while (k < lines.size) {
+            if (lines[k].kind != LineKind.HEADING) {
+                k++
+                continue
+            }
+            var end = k
+            while (end + 1 < lines.size && lines[end + 1].kind != LineKind.HEADING) end++
+            if (!listsOnly) {
+                if (end > k) out += Sticky(k, k + 1, end)
+            } else {
+                for (list in lists(source, lines, k + 1, end)) out += Sticky(k, list.first, list.last)
+            }
+            k = end + 1
         }
         return out
     }

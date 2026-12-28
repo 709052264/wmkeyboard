@@ -183,7 +183,11 @@ internal fun KeyBindingPicker(
             onDismiss = onDismiss,
             onPick = { picked -> onBind(KeyAlternate(KeyAction.Mode(picked.id), label = picked.name)) },
         )
-        is KeyAction.Plugin -> Unit
+        is KeyAction.Plugin -> PluginKeyPickerDialog(
+            current = (current?.action as? KeyAction.Plugin)?.id,
+            onDismiss = onDismiss,
+            onPick = { picked -> onBind(KeyAlternate(KeyAction.Plugin(picked.id), label = picked.displayName)) },
+        )
         is KeyAction.SwitchInputMethod -> InputMethodPickerDialog(
             current = (current?.action as? KeyAction.SwitchInputMethod)?.id,
             onDismiss = onDismiss,

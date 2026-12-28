@@ -210,6 +210,16 @@ object OcrPacks {
         }
     }
 
+    /**
+     * For a pack that is on disk but that Tesseract would not load: deletes
+     * it and reports it failed, so the scanner and the settings page offer
+     * the download again instead of reading nothing with it.
+     */
+    fun markBroken(filesDir: File, pack: String) {
+        deleteFiles(filesDir, pack)
+        set(pack, Status.Failed(R.string.core_intel_ocr_pack_error_broken))
+    }
+
     private fun set(pack: String, status: Status) {
         _states.update { it + (pack to status) }
     }

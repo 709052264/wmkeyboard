@@ -30,10 +30,28 @@ data class VocabQuotation(
     val year: String?
         get() = YEAR.find(ref)?.groupValues?.get(1)?.trim()
 
+    /**
+     * The reference as a reader wants it: without the date (shown on its
+     * own), Wiktionary's catalogue links (→ISSN, →OCLC), the archive note,
+     * the elisions and the trailing colon. "Judy Klemesrud, “Vegetarianism…”,
+     * in The New York Times".
+     */
+    val citation: String
+        get() {
+            var text = ref.replace(DATE_PREFIX, "")
+            for (noise in NOISE) text = text.replace(noise, "")
+            return text
+                .replace(Regex("""\s*,(\s*,)+"""), ",")
+                .replace(Regex("""\s+"""), " ")
+                .trim()
+                .trim(',', ':', ';', ' ')
+        }
+
     private companion object {
         // Built on first use: each compiled Regex holds native ICU sets for the
         // life of the process, about 28 KB across this file's patterns.
         val YEAR by lazy { Regex("""^\s*((?:c\.\s*)?\d{4}(?:[–-]\d{2,4})?)""") }
+        val DATE_PREFIX by lazy { Regex("""^\s*(?:c\.\s*)?\d{4}(?:[–-]\d{2,4})?(?:\s+[A-Z][a-z]+(?:\s+\d{1,2})?)?,?\s*""") }
         val NOISE by lazy {
             listOf(
                 Regex("""\s*→\S+"""),
@@ -168,6 +186,9 @@ data class VocabWord(
     fun audioFor(accent: VocabAccent): String? =
         audio[accent.key] ?: audio.values.firstOrNull()
 
+    /** The relatives worth a chip row, derived words first. */
+    val familyWords: List<String>
+        get() = family?.let { it.derived + it.related }.orEmpty()
 }
 
 /** Everything about a pack except its words. */

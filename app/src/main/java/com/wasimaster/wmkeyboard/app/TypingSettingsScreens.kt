@@ -284,6 +284,10 @@ internal fun TypingSettings(
         }
     }
 
+
+
+
+
     // The Backspace group lives on Key press since #136: what a key does under
     // a swipe is a key-press matter, and this screen is the typing engine's.
 
@@ -2484,7 +2488,7 @@ internal fun TypingSmartChipsSettings(
             }
             // #1099: Read clips too in incognito as well.
             item(visible = noteLinesOn && noteLineClipsOn, level = SettingLevel.ADVANCED) {
-                Unit
+                NoteLineClipsIncognitoSetting(repository, settings)
             }
             // The same text typed a few times in a row → the Text repeat tool,
             // opened on it with the count already set.

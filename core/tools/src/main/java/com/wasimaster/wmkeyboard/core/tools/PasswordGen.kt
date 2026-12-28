@@ -170,4 +170,14 @@ object PasswordGen {
     fun acceptsWord(word: String): Boolean =
         word.length in 4..8 && word.all { c -> c in 'a'..'z' }
 
+    /**
+     * Filters a dictionary's words down to passphrase material: common,
+     * short, unambiguous, all-lowercase-letter words.
+     */
+    fun buildWordlist(words: Sequence<String>, limit: Int = WORDLIST_LIMIT): List<String> =
+        words
+            .filter(::acceptsWord)
+            .distinct()
+            .take(limit)
+            .toList()
 }

@@ -484,6 +484,12 @@ object VocabPacks {
         return true
     }
 
+    /** Whether "My words" already holds [lemma]. */
+    fun isInMyWords(filesDir: File, langId: String, lemma: String): Boolean {
+        val file = myWordsFile(filesDir, langId) ?: return false
+        return loadFile(file)?.words?.any { it.word == lemma } == true
+    }
+
     private const val MAX_NAME_LENGTH = 60
 
     /**

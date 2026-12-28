@@ -31,6 +31,8 @@ object WhisperMel {
     /** Band count of every Whisper model before large-v3, and the usual case. */
     const val N_MEL = 80
 
+    /** Band count large-v3 and turbo want instead. */
+    const val N_MEL_V3 = 128
     const val HOP_LENGTH = 160
     const val CHUNK_SECONDS = 30
     /** Fixed Whisper window: 16 kHz * 30 s = 480000 samples → 3000 frames. */

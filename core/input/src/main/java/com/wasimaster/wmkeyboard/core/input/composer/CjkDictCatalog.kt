@@ -86,6 +86,7 @@ object CjkDictCatalog {
     /** The list Restore ё reads. */
     const val RUSSIAN_YO_PACK = "ru_yo"
 
+
     val packs: List<CjkDictPack> = listOf(
         CjkDictPack(
             id = "pinyin",

@@ -42,6 +42,19 @@ object AiMarkdown {
             .split(Regex("""(?<!\\)\|"""))
             .map { it.replace("\\|", "|").trim() }
 
+    /** True when [text] contains syntax worth stripping. */
+    fun hasMarkdown(text: String): Boolean =
+        HEADING.containsMatchIn(text) ||
+            BULLET.containsMatchIn(text) ||
+            QUOTE.containsMatchIn(text) ||
+            FENCE.containsMatchIn(text) ||
+            BOLD.containsMatchIn(text) ||
+            ITALIC.containsMatchIn(text) ||
+            CODE.containsMatchIn(text) ||
+            LINK.containsMatchIn(text) ||
+            TABLE.containsMatchIn(text) ||
+            LatexMath.contains(text)
+
     /**
      * Markdown markers removed, content kept. Fenced code keeps its lines but
      * loses the fences, bullets become "• ", and a link becomes its text with

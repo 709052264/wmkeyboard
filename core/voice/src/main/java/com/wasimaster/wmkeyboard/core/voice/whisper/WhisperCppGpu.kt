@@ -216,6 +216,16 @@ object WhisperCppGpu {
 
     private fun isFailed(key: String): Boolean = synchronized(failed) { (installKey + key) in failed }
 
+    /** Forgets every failure, so the next dictation tries the GPU again. */
+    fun forgetFailures() {
+        if (!loadState()) return
+        synchronized(failed) {
+            failed.clear()
+            save()
+        }
+        devices = null
+    }
+
     private fun save() {
         val dir = stateDir ?: return
         runCatching {

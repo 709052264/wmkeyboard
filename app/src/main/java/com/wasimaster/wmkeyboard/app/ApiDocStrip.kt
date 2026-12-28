@@ -16,7 +16,20 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.wasimaster.wmkeyboard.R
+import com.wasimaster.wmkeyboard.core.plugins.PyApiEntry
 import com.wasimaster.wmkeyboard.core.ui.stringResource
+
+/**
+ * The API name at the caret, how it is called, and the first line of what it
+ * does, in a strip under the code. A phone has no hover, and a long press
+ * belongs to selection, so this is the plugin editor's hover: it needs no
+ * gesture at all. A tap opens the whole paragraph and a second tap folds it.
+ */
+@Composable
+internal fun ApiDocStrip(entry: PyApiEntry, colors: CodeColors) {
+    val call = entry.signature?.let { if (entry.parent.isEmpty()) it else "${entry.parent}.$it" } ?: entry.path
+    CodeDocStrip(entry.path, call, entry.doc, colors)
+}
 
 /**
  * A strip under the code that explains the name at the caret: [signature] on

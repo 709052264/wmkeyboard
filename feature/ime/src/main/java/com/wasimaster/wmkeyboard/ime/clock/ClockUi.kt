@@ -111,6 +111,7 @@ data class AlarmEdit(
             a.id, a.hour, a.minute, a.days, a.label, a.vibrate, a.snoozeMinutes, a.autoSnoozes,
             date = a.date?.let(LocalDay::ofEpochDay), sound = a.sound,
         )
+        val WEEKDAY_PRESETS = listOf(Weekdays.WORKDAYS, Weekdays.WEEKEND, Weekdays.ALL)
     }
 }
 

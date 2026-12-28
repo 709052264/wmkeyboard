@@ -61,6 +61,10 @@ object HaSignIn {
     private val _status = MutableStateFlow<Status?>(null)
     val status: StateFlow<Status?> = _status
 
+    fun clearStatus() {
+        _status.value = null
+    }
+
     /** The home address of [credential], as typed, or null when nothing parses. */
     fun baseOf(credential: ProviderCredential): HaUrl? = HaConnection.candidates(credential.homeAccount()).firstOrNull()
 

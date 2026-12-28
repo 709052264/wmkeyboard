@@ -244,6 +244,9 @@ object Weekdays {
     const val WORKDAYS = 0b001_1111
     const val WEEKEND = 0b110_0000
 
+    /** The bit for a `Calendar.DAY_OF_WEEK` value. */
+    fun bitFor(calendarDay: Int): Int = 1 shl isoIndex(calendarDay)
+
     /** 0 for Monday to 6 for Sunday, from a `Calendar.DAY_OF_WEEK` value (Sunday = 1). */
     fun isoIndex(calendarDay: Int): Int = (calendarDay + 5) % 7
 

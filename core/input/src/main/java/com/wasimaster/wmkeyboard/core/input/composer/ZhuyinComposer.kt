@@ -76,6 +76,7 @@ object ZhuyinComposer : Composer {
         CjkLearning.adjust(NAMESPACE, cand.reading, cand.text, cand.text, adjustment)
     }
 
+
     override fun consumedFor(buffer: String, chosen: String): Int =
         ranked(buffer).firstOrNull { it.text == chosen }?.consumed ?: buffer.length
 

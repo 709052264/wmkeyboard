@@ -173,4 +173,14 @@ object VocabAutofill {
         sources = listOf(Source { word, _ -> fromDictionary(lookup(word), word) }),
     )
 
+    /** One word per line, trimmed, de-duplicated, case-folded; for a pasted list. */
+    fun parseWordList(text: String): List<String> {
+        val seen = LinkedHashSet<String>()
+        for (line in text.lineSequence()) {
+            val cleaned = line.substringBefore('#').trim().trimEnd(',', ';')
+            val lemma = VocabPackFile.normalizeLemma(cleaned) ?: continue
+            if (lemma.any { it.isLetter() }) seen += lemma
+        }
+        return seen.toList()
+    }
 }

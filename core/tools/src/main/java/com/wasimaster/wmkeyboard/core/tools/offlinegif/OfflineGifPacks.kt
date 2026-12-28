@@ -647,6 +647,9 @@ object OfflineGifPacks {
     /** Whether [itemId] is the panel's id for a GIF of the keyboard's own pack. */
     fun isSavedItem(itemId: String): Boolean = itemId.startsWith(SAVED_ITEM_PREFIX)
 
+    /** The [GifSaving.key] of every GIF saved. */
+    fun savedKeys(): Set<String> = savedGifs().keys
+
     /** The file [item], an online GIF, is saved in, or null when it is not saved. */
     fun savedFile(item: GifItem): File? {
         val base = root ?: return null
@@ -737,6 +740,41 @@ object OfflineGifPacks {
 
     /** A GIF taken out of the keyboard's own pack: the id the panel had for it, and the online GIF it was saved from. */
     class Removed(val itemId: String, val item: GifItem?)
+
+    /**
+     * Removes a GIF from the keyboard's own pack. [item] is the pack's own, or
+     * the online GIF it was saved from. The pack goes with its last GIF. Null
+     * when there was nothing to remove, or it could not be.
+     */
+    @Synchronized
+    fun removeSaved(item: GifItem): Removed? {
+        val base = root ?: return null
+        val all = savedGifs()
+        val dir = File(base, SAVED_PACK_ID)
+        val gif = if (isSavedItem(item.id)) {
+            val gifId = item.id.removePrefix(SAVED_ITEM_PREFIX).toLongOrNull()
+            all.values.firstOrNull { it.gifId == gifId }
+        } else {
+            GifSaving.key(item)?.let { all[it] }
+        } ?: return null
+        try {
+            editSaved(dir, name = null) { db ->
+                deleteRows(db, gif.gifId)
+                true
+            }
+            // Once no row names it.
+            fileOf(dir, gif.gifId).delete()
+            // By the count just read from the database, so it is really the last.
+            if (readPack(dir)?.gifCount == 0) delete(SAVED_PACK_ID)
+        } catch (_: IOException) {
+            return null
+        } catch (_: SQLException) {
+            return null
+        } finally {
+            savedChanged(base)
+        }
+        return Removed(SAVED_ITEM_PREFIX + gif.gifId, gif.item)
+    }
 
     private fun deleteRows(db: SQLiteDatabase, gifId: Long) {
         val row = arrayOf<Any>(gifId)

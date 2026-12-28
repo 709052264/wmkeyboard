@@ -138,6 +138,7 @@ object AutoBackupRunner {
 
     private const val STAGING_DIR = "backup"
 
+
     /** What one run did, for the settings screen and for the job's retry choice. */
     sealed interface Outcome {
 

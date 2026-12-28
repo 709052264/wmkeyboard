@@ -67,6 +67,9 @@ enum class AiAnswerFormat(val id: String, val rule: String) {
     ),
     ;
 
+    /** Whether an answer in this format can be inserted into a field with its Markdown taken out. */
+    val isStructured: Boolean get() = this == JSON || this == CODE
+
     companion object {
         fun of(id: String): AiAnswerFormat = entries.firstOrNull { it.id == id } ?: AUTO
     }

@@ -140,6 +140,19 @@ class PointerController(
         active = false
     }
 
+    /** Moves the pointer by ([dx], [dy]) window pixels, already scaled. */
+    fun moveBy(dx: Float, dy: Float) {
+        val view = decor() ?: return
+        if (!active) return
+        x += dx
+        y += dy
+        clamp(view)
+        overlay.moveTo(x, y)
+        val sx = screenX(view)
+        val sy = screenY(view)
+        if (pressed) route?.dragTo(sx, sy) else route?.hover(sx, sy)
+    }
+
     fun click(times: Int = 1) = at { sx, sy -> route?.click(sx, sy, times) }
 
     fun rightClick() = at { sx, sy -> route?.rightClick(sx, sy) }

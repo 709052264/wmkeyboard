@@ -19,6 +19,16 @@ data class GrammarFix(
     val kind: String,
     val text: String? = null,
 ) {
+    /**
+     * The text of the fix chip. It is null for a fix that carries no text of
+     * its own, and [labelRes] gives the label then.
+     */
+    val labelText: String?
+        get() = when (kind) {
+            "remove" -> null
+            "insertAfter" -> "+ ${text.orEmpty()}"
+            else -> text.orEmpty()
+        }
 
     /**
      * The label of the fix chip when [labelText] is null. The UI layer
@@ -104,6 +114,9 @@ object GrammarChecker {
 
     /** Asks Play for the library's module. A no-op where it is in the base. */
     fun requestModule() = FeatureModules.grammar.requestInstall()
+
+    /** Asks Play for the module and waits for it. False when the fetch failed. */
+    suspend fun awaitModule(): Boolean = FeatureModules.grammar.awaitInstalled()
 
     private val linter = Executors.newSingleThreadExecutor { r -> Thread(r, "harper-lint") }
     private val dispatcher = linter.asCoroutineDispatcher()

@@ -381,6 +381,275 @@ internal fun KdeConnectToolSettings(
     }
 }
 
+/**
+ * Paired computers and the ones nearby: pair, accept, unpair, the per-device
+ * switches, and the addresses announced to directly. While this screen is up
+ * the hub is held and browsing, so computers that are not paired yet appear —
+ * which they otherwise never do.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun KdeDevicesScreen(repository: SettingsRepository, settings: LiveSettings) {
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val hub by KdeConnectHub.state.collectAsState()
+    val kde = settings.watch { it.kdeConnect }
+    LaunchedEffect(kde) {
+        KdeConnectHub.attach(context)
+        KdeConnectHub.applySettings(kde)
+    }
+    DisposableEffect(Unit) {
+        KdeConnectHub.attach(context)
+        KdeConnectHub.hold(KdeConnectHub.Reason.SETTINGS)
+        KdeConnectHub.setBrowsing(KdeConnectHub.Reason.SETTINGS, true)
+        onDispose { KdeConnectHub.release(KdeConnectHub.Reason.SETTINGS) }
+    }
+    if (!settings.watch { it.kdeConnect.enabled }) {
+        StateBanner(stringResource(R.string.kdeconnect_devices_off), action = stringResource(R.string.kdeconnect_enabled_title)) {
+            scope.launch { repository.setKdeEnabled(true) }
+        }
+        return
+    }
+    if (!InternetPermission.granted) {
+        StateBanner(stringResource(OfflineBuild.refused()), tone = BannerTone.WARNING)
+        return
+    }
+    val engine = KdeConnectHub.engine
+
+    hub.devices.firstOrNull { it.pairState == KdePairState.REQUESTED || it.pairState == KdePairState.REQUESTED_BY_PEER }
+        ?.let { PairingCard(it) }
+
+    // Redrawn as a timed pause ends: nothing else changes when it does.
+    val pauses = settings.watch { it.kdeConnect.clipboardPauses }
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(pauses) {
+        while (true) {
+            now = System.currentTimeMillis()
+            val end = KdeClipboardPause.nextEnd(pauses, now) ?: break
+            delay((end - now).coerceAtLeast(0) + 50)
+        }
+    }
+
+    SettingsGroup(stringResource(R.string.kdeconnect_devices_paired)) {
+        if (hub.paired.size > 1 || KdeClipboardPause.allPausedUntil(pauses, now) > 0) {
+            item {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
+                    Text(stringResource(R.string.kdeconnect_pause_all_title), fontWeight = FontWeight.Medium)
+                    ClipboardPauseRow(KdeClipboardPause.allPausedUntil(pauses, now), deviceId = null, resumeId = null)
+                }
+            }
+        }
+        for (device in hub.paired) {
+            item {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
+                    DeviceHeader(
+                        device,
+                        stringResource(if (device.reachable) R.string.kdeconnect_device_connected else R.string.kdeconnect_device_unreachable),
+                    ) {
+                        TextButton(onClick = { engine?.unpair(device.id) }) { Text(stringResource(R.string.kdeconnect_device_unpair)) }
+                    }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        for ((key, label) in DEVICE_SWITCHES) {
+                            FilterChip(
+                                selected = key !in device.disabled,
+                                onClick = { engine?.setPluginEnabled(device.id, key, key in device.disabled) },
+                                label = { Text(stringResource(label)) },
+                            )
+                        }
+                    }
+                    if (KdePluginKeys.CLIPBOARD !in device.disabled) {
+                        val until = KdeClipboardPause.pausedUntil(pauses, device.id, now)
+                        val byAll = until > 0 && KdeClipboardPause.allPausedUntil(pauses, now) >= until
+                        ClipboardPauseRow(until, device.id, resumeId = if (byAll) null else device.id)
+                    }
+                }
+            }
+        }
+    }
+
+    SettingsGroup(stringResource(R.string.kdeconnect_devices_nearby), info = stringResource(R.string.kdeconnect_devices_pair_code_info)) {
+        if (hub.nearby.isEmpty()) {
+            item {
+                Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                    Text(stringResource(R.string.kdeconnect_devices_nearby_empty), style = MaterialTheme.typography.bodyMedium)
+                    Spacer(Modifier.height(8.dp))
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(onClick = { KdeConnectHub.refresh() }) { Text(stringResource(R.string.kdeconnect_refresh)) }
+                }
+            }
+        }
+        for (device in hub.nearby) {
+            item {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
+                    DeviceHeader(device, device.address) {
+                        Button(onClick = { engine?.requestPair(device.id) }) { Text(stringResource(R.string.kdeconnect_device_pair)) }
+                    }
+                }
+            }
+        }
+    }
+
+    // Decides which rows the group holds; the add row reuses its size.
+    val hosts = settings.watch { it.kdeConnect.hosts.sorted() }
+    SettingsGroup(stringResource(R.string.kdeconnect_hosts_title), info = stringResource(R.string.kdeconnect_hosts_info)) {
+        item {
+            var draft by remember { mutableStateOf("") }
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    value = draft,
+                    onValueChange = { draft = it.take(64) },
+                    label = { Text(stringResource(R.string.kdeconnect_hosts_label)) },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.width(8.dp))
+                Button(
+                    enabled = draft.isNotBlank() && hosts.size < KdeConnectSettings.MAX_HOSTS,
+                    onClick = {
+                        val host = draft.trim()
+                        draft = ""
+                        scope.launch { repository.addKdeHost(host) }
+                        engine?.announceTo(host)
+                    },
+                ) { Text(stringResource(R.string.kdeconnect_hosts_add)) }
+            }
+        }
+        for (host in hosts) {
+            item(key = host) {
+                val removeLabel = stringResource(R.string.kdeconnect_hosts_remove, host)
+                SwipeActionsRow(
+                    listOf(deleteSwipeAction(removeLabel) { scope.launch { repository.removeKdeHost(host) } }),
+                ) {
+                    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(host, Modifier.weight(1f), fontFamily = FontFamily.Monospace)
+                        IconButton(onClick = { scope.launch { repository.removeKdeHost(host) } }) {
+                            Icon(Icons.Outlined.Close, removeLabel)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (hub.selfFingerprint.isNotEmpty()) {
+        SettingsGroup(stringResource(R.string.kdeconnect_this_device)) {
+            item {
+                Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                    Text(hub.selfName, fontWeight = FontWeight.Medium)
+                    Spacer(Modifier.height(4.dp))
+                    Text(stringResource(R.string.kdeconnect_this_device_fingerprint), style = MaterialTheme.typography.labelMedium)
+                    Text(hub.selfFingerprint, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Pause or resume clipboard sharing (#918) with one computer, or with all of
+ * them when [deviceId] is null. [until] is when the pause in force ends, 0 for
+ * none. A computer held by the pause on all of them resumes all ([resumeId] null).
+ */
+@Composable
+private fun ClipboardPauseRow(until: Long, deviceId: String?, resumeId: String?) {
+    val context = LocalContext.current
+    var menu by remember { mutableStateOf(false) }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        val status = when {
+            until == 0L -> stringResource(R.string.kdeconnect_pause_off)
+            until == KdeClipboardPause.FOREVER -> stringResource(R.string.kdeconnect_pause_forever)
+            else -> stringResource(
+                R.string.kdeconnect_pause_until,
+                android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date(until)),
+            )
+        }
+        Text(
+            status,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+        )
+        if (until > 0) {
+            TextButton(onClick = { KdeConnectHub.resumeClipboard(context, resumeId) }) {
+                Text(stringResource(R.string.kdeconnect_pause_resume))
+            }
+        } else {
+            Box {
+                TextButton(onClick = { menu = true }) { Text(stringResource(R.string.kdeconnect_pause_action)) }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    for (minutes in KdeClipboardPause.PRESET_MINUTES) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(pauseLabel(minutes))) },
+                            onClick = {
+                                menu = false
+                                KdeConnectHub.pauseClipboard(context, deviceId, minutes)
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun pauseLabel(minutes: Int): Int = when (minutes) {
+    15 -> R.string.kdeconnect_pause_15m
+    60 -> R.string.kdeconnect_pause_1h
+    else -> R.string.kdeconnect_pause_until_resumed
+}
+
+@Composable
+private fun PairingCard(device: KdeDevice) {
+    val engine = KdeConnectHub.engine
+    val incoming = device.pairState == KdePairState.REQUESTED_BY_PEER
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(device.pairDeadlineMs) {
+        while (true) {
+            now = System.currentTimeMillis()
+            delay(250)
+        }
+    }
+    val total = if (incoming) 25_000f else 30_000f
+    Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            stringResource(if (incoming) R.string.kdeconnect_pairing_incoming else R.string.kdeconnect_pairing_outgoing, device.name),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            device.verificationKey.orEmpty().chunked(2).joinToString(" "),
+            style = MaterialTheme.typography.displaySmall,
+            fontFamily = FontFamily.Monospace,
+            color = MaterialTheme.colorScheme.primary,
+        )
+        Spacer(Modifier.height(8.dp))
+        LinearProgressIndicator(progress = { ((device.pairDeadlineMs - now) / total).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (incoming) {
+                OutlinedButton(onClick = { engine?.cancelPair(device.id) }) { Text(stringResource(R.string.kdeconnect_pairing_reject)) }
+                Button(onClick = { engine?.acceptPair(device.id) }) { Text(stringResource(R.string.kdeconnect_pairing_accept)) }
+            } else {
+                OutlinedButton(onClick = { engine?.cancelPair(device.id) }) { Text(stringResource(R.string.kdeconnect_pairing_cancel)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DeviceHeader(device: KdeDevice, status: String, trailing: @Composable () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(deviceIcon(device.type), null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.primary)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(device.name, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (status.isNotEmpty()) Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        trailing()
+    }
+}
+
 private fun deviceIcon(type: KdeDeviceType): ImageVector = when (type) {
     KdeDeviceType.DESKTOP -> Icons.Outlined.Computer
     KdeDeviceType.LAPTOP -> Icons.Outlined.Laptop
@@ -389,3 +658,11 @@ private fun deviceIcon(type: KdeDeviceType): ImageVector = when (type) {
     KdeDeviceType.TV -> Icons.Outlined.Tv
 }
 
+private val DEVICE_SWITCHES = listOf(
+    KdePluginKeys.CLIPBOARD to R.string.kdeconnect_device_clipboard,
+    KdePluginKeys.REMOTE_TYPING to R.string.kdeconnect_device_typing,
+    KdePluginKeys.SHARE to R.string.kdeconnect_device_files,
+    KdePluginKeys.MEDIA to R.string.kdeconnect_device_media,
+    KdePluginKeys.BATTERY to R.string.kdeconnect_device_battery,
+    KdePluginKeys.SYNC to R.string.kdeconnect_device_sync,
+)

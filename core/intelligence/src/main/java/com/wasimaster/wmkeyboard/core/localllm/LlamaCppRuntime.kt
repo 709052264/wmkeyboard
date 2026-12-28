@@ -47,6 +47,18 @@ object LlamaCpp {
     val npuGateId: String? get() = LlamaHexagon.GATE.takeIf { LlamaHexagon.usable }
 
     /**
+     * Fetches the build [backend] would load (gate `llamagpu` on an Adreno,
+     * `llamavulkan` on other GPUs, `llamanpu` for the NPU of a Snapdragon
+     * that has one) ahead of the first GGUF answer; does nothing for the CPU
+     * or a phone without one. Their own downloads, so that only phones with
+     * GPU or NPU picked pay for them.
+     */
+    fun prepareGpu(backend: LocalLlmBackend = LocalLlmBackend.GPU) {
+        val gate = LlamaGpu.gateFor(backend) ?: return
+        if (!gate.installed) gate.requestInstall()
+    }
+
+    /**
      * The vision projector that goes with [modelFile]: a catalog model's own
      * (downloaded beside it), else a projector beside an imported file
      * ([GgufFile.projectorFor]). Null when the model cannot read pictures.
@@ -188,6 +200,8 @@ internal object LlamaGpu {
     /** The gate that carries [library]. */
     val gate: ModuleGate?
         get() = gateOf(library)
+
+    fun gateFor(backend: LocalLlmBackend): ModuleGate? = gateOf(libraryFor(backend))
 
     private fun gateOf(library: String?): ModuleGate? = when (library) {
         LlamaNative.LIBRARY_OPENCL -> FeatureModules.llamaGpu

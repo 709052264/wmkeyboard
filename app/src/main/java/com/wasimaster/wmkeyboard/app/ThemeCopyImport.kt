@@ -138,7 +138,7 @@ internal fun ThemeCopyDialogs(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(R.string.theme_copy_needs_library))
-                    Unit
+                    DocScanModuleBanner(settings, builtIn = true)
                 }
             },
             confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(CommonR.string.common_cancel)) } },

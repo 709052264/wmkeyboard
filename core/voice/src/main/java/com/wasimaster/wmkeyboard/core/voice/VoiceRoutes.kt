@@ -152,6 +152,8 @@ object VoiceRoutes {
     const val ERROR_NO_MATCH = 7
     const val ERROR_RECOGNIZER_BUSY = 8
     const val ERROR_INSUFFICIENT_PERMISSIONS = 9
+    const val ERROR_TOO_MANY_REQUESTS = 10
+    const val ERROR_SERVER_DISCONNECTED = 11
     const val ERROR_LANGUAGE_NOT_SUPPORTED = 12
     const val ERROR_LANGUAGE_UNAVAILABLE = 13
 }

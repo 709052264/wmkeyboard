@@ -283,6 +283,26 @@ class AiChatStore(private val storageFile: File?) {
     }
 
     /**
+     * Replaces the last message of the conversation — how a streamed answer's
+     * placeholder becomes the final text. No-op when the conversation is gone
+     * or empty.
+     */
+    @Synchronized
+    fun replaceLastMessage(conversationId: Long, message: AiChatMessage): AiChatConversation? {
+        val index = conversations.indexOfFirst { it.id == conversationId }
+        if (index < 0) return null
+        val old = conversations[index]
+        if (old.messages.isEmpty()) return null
+        val stored = message.copy(content = message.content.cut())
+        val updated = old.copy(
+            updatedAt = message.timestamp,
+            messages = old.messages.dropLast(1) + stored,
+        )
+        conversations[index] = updated
+        return updated
+    }
+
+    /**
      * Puts [message] in place of the one at [index], leaving the order and
      * the conversation's time alone: a change to a message already answered,
      * such as an AI memory save taken back under it.

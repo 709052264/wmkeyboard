@@ -65,6 +65,13 @@ object WhisperNpu {
         NpuModelDownloads.start(build, file(context.filesDir, build.soc), NetSource.DOWNLOAD_WHISPER)
     }
 
+    /** Whether this phone's build failed on its NPU, as stored. */
+    fun failedHere(context: Context): Boolean {
+        val soc = LitertNpu.soc() ?: return false
+        val target = file(context.filesDir, soc).takeIf { it.isFile } ?: return false
+        return AcceleratorVerdicts.key(context, target) in AcceleratorVerdicts.storedFailures(context, FAILED_FILE)
+    }
+
     /** What [WhisperEngine] runs instead of [modelFile]: the build, its dispatch directory, its verdict key. */
     data class Plan(val file: File, val dispatchDir: File, val key: String)
 

@@ -113,6 +113,14 @@ class DynStickerStore(
                 }.also { shared = it }
             }
 
+        /**
+         * Lets the shared store's parsed documents and art go, if the process
+         * has one; see [release]. Never builds the store just to empty it.
+         */
+        fun releaseShared() {
+            shared?.release()
+        }
+
         /** Re-points the shared store after a direct-boot unlock. */
         fun attach(context: android.content.Context) {
             get(context).attach(dirFor(context.applicationContext))
@@ -809,6 +817,10 @@ class DynStickerStore(
         invalidate(packId)
         return true
     }
+
+    /** The packs a feed downloaded, for refreshing or removing it. */
+    @Synchronized
+    fun packsOfFeed(feedId: String): List<DynPackMeta> = packs.values.map { it.meta }.filter { it.feedId == feedId }
 
     /** Writes a pack as a `.wmdynstickers` zip. The built-in pack cannot be exported (its scenes ship in the app). */
     @Synchronized

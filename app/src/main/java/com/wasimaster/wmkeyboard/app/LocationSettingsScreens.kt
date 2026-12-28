@@ -70,6 +70,275 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.wasimaster.wmkeyboard.common.R as CommonR
 
+/**
+ * Tools → Location (#350): what Insert types, which map a link opens, how
+ * much of the position a share gives away, the saved places, and the
+ * permission.
+ */
+@Composable
+internal fun LocationToolSettings(repository: SettingsRepository, settings: LiveSettings) {
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val defaults = SettingsDefaults.location
+
+    val formatOptions = LocationFormat.entries.map { it to stringResource(it.labelRes) }
+    val geoLabel = stringResource(R.string.location_map_link_geo)
+    val cardLabel = stringResource(R.string.location_map_link_card)
+    val mapOptions = MapLink.entries.map {
+        it to when (it) {
+            MapLink.GEO -> geoLabel
+            MapLink.CARD -> cardLabel
+            else -> it.label
+        }
+    }
+    val precisionOptions = LocationPrecision.entries.map { it to stringResource(it.labelRes) }
+
+    SettingsGroup(stringResource(R.string.location_share_group)) {
+        item {
+            ChoiceSetting(
+                title = R.string.location_format_title,
+                subtitle = stringResource(R.string.location_format_subtitle),
+                options = formatOptions,
+                selected = settings.watch { it.location.format },
+                default = defaults.format,
+                info = stringResource(R.string.location_format_info),
+            ) { scope.launch { repository.setLocationFormat(it) } }
+        }
+        item(level = SettingLevel.STANDARD) {
+            ChoiceSetting(
+                title = R.string.location_map_link_title,
+                subtitle = stringResource(R.string.location_map_link_subtitle),
+                options = mapOptions,
+                selected = settings.watch { it.location.mapLink },
+                default = defaults.mapLink,
+                info = stringResource(R.string.location_map_link_info),
+            ) { scope.launch { repository.setLocationMapLink(it) } }
+        }
+        item {
+            ChoiceSetting(
+                title = R.string.location_precision_title,
+                subtitle = stringResource(R.string.location_precision_subtitle),
+                info = stringResource(R.string.location_precision_info),
+                options = precisionOptions,
+                selected = settings.watch { it.location.precision },
+                default = defaults.precision,
+            ) { scope.launch { repository.setLocationPrecision(it) } }
+        }
+        item(level = SettingLevel.STANDARD) {
+            ToggleSetting(
+                R.string.location_lookup_address_title,
+                stringResource(R.string.location_lookup_address_subtitle),
+                settings.watch { it.location.lookupAddress },
+                info = stringResource(R.string.location_lookup_address_info),
+                default = defaults.lookupAddress,
+            ) { scope.launch { repository.setLocationLookupAddress(it) } }
+        }
+        item(level = SettingLevel.STANDARD) {
+            ToggleSetting(
+                R.string.location_locate_on_open_title,
+                stringResource(R.string.location_locate_on_open_subtitle),
+                settings.watch { it.location.locateOnOpen },
+                default = defaults.locateOnOpen,
+                info = stringResource(R.string.location_locate_on_open_info),
+            ) { scope.launch { repository.setLocationLocateOnOpen(it) } }
+        }
+        serverItems(repository, settings, endpoints = listOf(ServiceEndpoint.NOMINATIM), level = SettingLevel.ADVANCED)
+    }
+
+    // Map tiles come from a server, so the offline build has no use for one.
+    if (!OfflineBuild.isThisBuild) SettingsGroup(
+        stringResource(R.string.location_tiles_group),
+        info = stringResource(R.string.location_tiles_info),
+        level = SettingLevel.ADVANCED,
+    ) {
+        item {
+            TextFieldSetting(
+                label = stringResource(R.string.location_tiles_label),
+                value = settings.watch { it.location.tileUrl },
+                hint = "https://tile.example.org/{z}/{x}/{y}.png",
+                default = "",
+            ) { repository.setLocationTileUrl(it) }
+        }
+    }
+
+    val template = settings.watch { it.location.template }
+    val mapLink = settings.watch { it.location.mapLink }
+    SettingsGroup(
+        stringResource(R.string.location_template_group),
+        info = stringResource(R.string.location_template_info, LocationFormatter.TOKENS.joinToString(" ")),
+        level = SettingLevel.ADVANCED,
+    ) {
+        item {
+            TextFieldSetting(
+                label = stringResource(R.string.location_template_label),
+                value = template,
+                hint = LocationFormatter.DEFAULT_TEMPLATE,
+                default = LocationFormatter.DEFAULT_TEMPLATE,
+            ) { repository.setLocationTemplate(it) }
+        }
+        item {
+            // A fixed, well-known place, so the preview reads the same for
+            // everyone and never shows where the reader actually is.
+            val sample = LocationShare(
+                point = GeoPoint(48.858370, 2.294481),
+                address = stringResource(R.string.location_template_sample_address),
+                placeName = stringResource(R.string.location_template_sample_name),
+                accuracyM = 8f,
+                timeText = "12:30",
+            )
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+                Text(
+                    stringResource(R.string.location_template_preview_label),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    LocationFormatter.expand(template.ifBlank { LocationFormatter.DEFAULT_TEMPLATE }, sample, mapLink),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        }
+    }
+
+    val places = settings.watch { it.location.places }
+    val lookupNames = settings.watch { it.location.lookupAddress }
+    var editing by remember { mutableStateOf<SavedPlace?>(null) }
+    var adding by remember { mutableStateOf(false) }
+    val emptyAddress = stringResource(R.string.location_place_no_address)
+    SettingsGroup(
+        stringResource(R.string.location_places_group),
+        info = stringResource(R.string.location_places_info),
+    ) {
+        for (place in places) {
+            item(key = place.id) {
+                NavRow(
+                    title = place.name.ifBlank { emptyAddress },
+                    subtitle = place.address.ifBlank {
+                        LocationFormatter.coordinates(place.point, LocationPrecision.STREET)
+                    },
+                    highlightKey = R.string.location_places_group,
+                ) { editing = place }
+            }
+        }
+        item {
+            NavRow(
+                R.string.location_add_place_title,
+                stringResource(R.string.location_add_place_subtitle),
+            ) { adding = true }
+        }
+    }
+
+    LocationPermissionGroup()
+
+    if (adding) {
+        PlaceEditorDialog(
+            title = stringResource(R.string.location_add_place_title),
+            initialName = "",
+            initialPoint = null,
+            lookupNames = lookupNames,
+            onSave = { name, point ->
+                adding = false
+                scope.launch {
+                    repository.updateLocationPlaces { list ->
+                        val label = name.ifBlank { context.safeString(R.string.location_place_default_name, list.size + 1) }
+                        (list + SavedPlace(SavedPlaces.newId(list), label, point)).takeLast(SavedPlaces.MAX)
+                    }
+                }
+            },
+            onDismiss = { adding = false },
+        )
+    }
+    editing?.let { place ->
+        PlaceEditorDialog(
+            title = stringResource(R.string.location_edit_place_title),
+            initialName = place.name,
+            initialPoint = place.point,
+            lookupNames = lookupNames,
+            clearLabel = stringResource(R.string.location_delete_place_action),
+            onClear = {
+                editing = null
+                scope.launch { repository.updateLocationPlaces { list -> list.filterNot { it.id == place.id } } }
+            },
+            onSave = { name, point ->
+                editing = null
+                scope.launch {
+                    repository.updateLocationPlaces { list ->
+                        list.map {
+                            if (it.id != place.id) {
+                                it
+                            } else {
+                                // A moved place keeps its address only when it did not move.
+                                it.copy(name = name.ifBlank { it.name }, point = point, address = if (point == it.point) it.address else "")
+                            }
+                        }
+                    }
+                }
+            },
+            onDismiss = { editing = null },
+        )
+    }
+}
+
+/**
+ * The location permission as this page sees it: precise, approximate, not
+ * granted, or not in this build at all. Granting goes through the shared
+ * disclosure; taking it back is on Android's own page.
+ */
+@Composable
+private fun LocationPermissionGroup() {
+    val context = LocalContext.current
+    val declared = remember { LocationAccess.declared(context) }
+    val grant = rememberGrantValue { LocationAccess.grant(it) }
+    val request = rememberDisclosedPermissionRequest(PermissionDisclosures.LOCATION) {}
+    SettingsGroup(stringResource(R.string.location_permission_group)) {
+        item {
+            NavRow(
+                R.string.location_permission_title,
+                stringResource(
+                    if (declared) R.string.location_permission_subtitle else R.string.location_permission_not_declared,
+                ),
+                value = stringResource(
+                    when {
+                        !declared -> R.string.location_permission_status_absent
+                        grant == LocationGrant.PRECISE -> R.string.location_permission_status_precise
+                        grant == LocationGrant.APPROXIMATE -> R.string.location_permission_status_approximate
+                        else -> R.string.privacy_permissions_status_not_granted
+                    },
+                ),
+            ) {
+                when {
+                    !declared -> Unit
+                    grant == LocationGrant.PRECISE -> runCatching {
+                        context.startActivity(
+                            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                                .setData("package:${context.packageName}".toUri()),
+                        )
+                    }
+                    // Approximate can still be raised to precise from Android's dialog.
+                    else -> request()
+                }
+            }
+        }
+    }
+}
+
+/** [rememberGrantState] for a value with more than two answers: re-read on every resume. */
+@Composable
+private fun <T> rememberGrantValue(read: (android.content.Context) -> T): T {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var value by remember { mutableStateOf(read(context)) }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) value = read(context)
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    return value
+}
+
 /** What "Use my location" is doing right now, for the button that starts it. */
 internal class UseMyLocation(val start: () -> Unit, val busy: Boolean)
 

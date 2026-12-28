@@ -75,6 +75,22 @@ object GgufFile {
     }
 
     /**
+     * How [file] stores its weights: `general.file_type` from its header, or,
+     * in a file whose header has no such key, what its name says. Null when it
+     * is no GGUF, or names a format this reader does not know (an old
+     * repacked `Q4_0_4_4` is not a Q4_0). Reads only the header: the
+     * tokenizer's lists are skipped, never loaded.
+     */
+    fun quantization(file: File): GgufQuant? {
+        val read = runCatching { file.inputStream().buffered().use { fileType(it) } }.getOrNull()
+        return when (read) {
+            null -> null
+            NO_FILE_TYPE -> GgufQuant.ofName(file.name)
+            else -> GgufQuant.ofFileType(read)
+        }
+    }
+
+    /**
      * `general.file_type` from a stream at the start of a GGUF, [NO_FILE_TYPE]
      * when the header has none, or null when it is no GGUF a reader can walk.
      */

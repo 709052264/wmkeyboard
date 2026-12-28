@@ -111,6 +111,107 @@ class AddonShots {
 
     private val all = SemanticsMatcher("any") { true }
 
+    @Test
+    fun render() {
+        // The docs run picks up every class in this package; with no request it has nothing to do.
+        assumeTrue(input.path.isNotBlank())
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        grantInternet(app)
+        androidx.test.espresso.IdlingPolicies.setMasterPolicyTimeout(8, TimeUnit.SECONDS)
+        androidx.test.espresso.IdlingPolicies.setIdlingResourceTimeout(8, TimeUnit.SECONDS)
+        out.mkdirs()
+
+        val request = Json.parseToJsonElement(File(input, "request.json").readText()).jsonObject
+        val type = request.getValue("type").jsonPrimitive.content
+        val id = request.getValue("id").jsonPrimitive.content
+        val file = File(input, request.getValue("file").jsonPrimitive.content)
+        require(id.matches(Regex("[a-z0-9][a-z0-9-]*"))) { "id \"$id\" is not a slug" }
+
+        var refusal: String? = null
+        val warnings = mutableListOf<String>()
+        val images = mutableListOf<String>()
+        try {
+            val repo = SettingsRepository(app)
+            runBlocking {
+                repo.clearAllPreferences()
+                repo.setOnboardingDone(true)
+                // The toolbox's first-open drag hint would take a third of the tools shot.
+                repo.setToolboxHintDismissed(true)
+            }
+            when (type) {
+                "theme" -> {
+                    val theme = runBlocking { importTheme(app, repo, file) }
+                    if (theme == null) {
+                        refusal = app.getString(R.string.theme_import_wrong_file_error)
+                    } else {
+                        warnings += themeWarnings(theme)
+                        // One boot, four captures: the typing shot, then the
+                        // panels a theme also paints, each one opened in turn.
+                        images += shoot("$id.png", dark = theme.dark, landscape = false, extras = themePanels(id))
+                        if (theme.backgroundImageLandscape != null) {
+                            images += shoot("$id-landscape.png", dark = theme.dark, landscape = true)
+                        }
+                    }
+                }
+                "layout" -> {
+                    val imported = runBlocking { importLayout(app, repo, file) }
+                    if (imported == null) {
+                        refusal = app.getString(R.string.layout_editor_import_wrong_file_error)
+                    } else {
+                        val (layout, notes) = imported
+                        warnings += notes
+                        // Every layer the file defines, from the one light boot;
+                        // the dark shot is the letters alone.
+                        images += shoot("$id.png", dark = false, landscape = false, extras = layoutLayers(id, layout))
+                        images += shoot("$id-dark.png", dark = true, landscape = false)
+                    }
+                }
+                "icon_pack" -> {
+                    // The Icons screen's Import, then the pack switched on, as it does.
+                    val result = file.inputStream().use { IconPackFile.import(it, IconPackStore.get(app), "Icon pack") }
+                    if (result is IconImportResult.Imported) {
+                        warnings += result.repairs.map { "Repaired on import: " + it.resolve(app) }
+                        runBlocking { repo.setIconPack(result.pack.id) }
+                        // The toolbox is where most of a pack's icons are; the
+                        // main shot has the strip and the keys' own.
+                        images += shoot("$id.png", dark = false, landscape = false, extras = themePanels(id).take(1))
+                    } else {
+                        refusal = describeImport(app, result)
+                    }
+                }
+                "stickers" -> {
+                    val result = file.inputStream().use { StickerPackFile.import(it, StickerPackStore.get(app), "Stickers") }
+                    if (result is StickerImportResult.Imported) {
+                        warnings += result.repairs.map { "Repaired on import: " + it.resolve(app) }
+                    } else {
+                        refusal = result.describe(app)
+                    }
+                }
+                "sound_pack" -> {
+                    val result = file.inputStream().use { SoundPackFile.import(it, SoundPackStore.get(app), fallbackName = "Sounds") }
+                    if (result !is SoundPackImportResult.Imported) refusal = describeSoundPackImport(app, result)
+                }
+                "snippets" -> {
+                    val text = runCatching { file.inputStream().use { it.readCapped() } }.getOrNull()?.decodeToString()
+                    val imported = text?.let { SnippetFile.decode(it) }
+                    when {
+                        imported == null -> refusal = app.getString(R.string.expander_import_error)
+                        imported.snippets.isEmpty() -> refusal = "The file holds no snippet with any text to insert."
+                        else -> warnings += imported.repairs.map { "Repaired on import: " + it.resolve(app) }
+                    }
+                }
+                else -> refusal = "Unknown addon type \"$type\"."
+            }
+        } catch (failure: Throwable) {
+            // The bot shows this as the reason; the stack goes beside it for whoever fixes the harness.
+            refusal = refusal ?: "The render failed: $failure"
+            File(out, "$id.fail.txt").writeText("$failure\n" + failure.stackTrace.take(30).joinToString("\n"))
+        } finally {
+            writeReport(id, refusal, warnings, images)
+            resetFakes()
+        }
+    }
+
     /**
      * The Themes screen's Import, step for step: read under the import cap,
      * decode, remint the ids, write the base64 images out, store and wear it.
@@ -125,6 +226,22 @@ class AddonShots {
         repo.upsertCustomTheme(stored)
         repo.setKeyboardThemeId(id)
         return stored
+    }
+
+    /**
+     * The layout editor's Import, then "Import and turn on", then the layout
+     * picked. Returns the layout as stored, with the repair notes as the
+     * editor would list them; null where it would say the file is not a layout.
+     */
+    private suspend fun importLayout(app: Application, repo: SettingsRepository, file: File): Pair<LayoutSpec, List<String>>? {
+        val text = runCatching { file.inputStream().use { it.readCapped() } }.getOrNull()?.decodeToString()
+        val imported = text?.let { LayoutFile.decode(it) } ?: return null
+        val id = "custom_${System.currentTimeMillis()}"
+        val layout = imported.layout.copy(id = id)
+        repo.upsertCustomLayout(layout)
+        repo.setEnabledLayoutIds(listOf("builtin_qwerty", id))
+        repo.setActiveLayoutId(id)
+        return layout to imported.repairNotes.map { "Repaired on import: " + it.format(app.resources) }
     }
 
     /**

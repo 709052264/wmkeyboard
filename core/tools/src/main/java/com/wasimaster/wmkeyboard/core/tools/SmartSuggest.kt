@@ -924,6 +924,7 @@ object SmartSuggest {
         }.distinct()
     }
 
+
     /**
      * The display ladder for a coin result. Rounding is useless here — a
      * whole number of bitcoin is almost always zero — so each step drops a

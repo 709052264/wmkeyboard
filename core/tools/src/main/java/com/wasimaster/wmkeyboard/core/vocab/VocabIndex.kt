@@ -73,6 +73,16 @@ class VocabIndex private constructor(
         }
     }
 
+    /**
+     * Drops the cards, keeping what the typing path reads. The next [lookup],
+     * [byPack], [allWords] or [packs] reads them back from disk, so call this
+     * where nothing is showing them. A no-op for an index built from packs in
+     * memory.
+     */
+    fun releaseRecords() {
+        if (reload != null) records = null
+    }
+
     /** Whether the cards are in memory right now. */
     val recordsLoaded: Boolean get() = records != null
 
@@ -120,6 +130,11 @@ class VocabIndex private constructor(
         val hits = triggers[foldKey(token)] ?: return emptyList()
         if (minGap <= 0.0) return hits
         return hits.filter { it.gap >= minGap }
+    }
+
+    fun byPack(packId: String): List<VocabWord> {
+        val records = records()
+        return records.packs.firstOrNull { it.id == packId }?.words?.mapNotNull { records.words[it.word] }.orEmpty()
     }
 
     fun packOf(lemma: String): VocabPackMeta? = packOfWord[lemma.lowercase(Locale.ROOT)]

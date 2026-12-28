@@ -214,7 +214,10 @@ internal fun EntityTile(
 private fun TileTrailing(tile: HaTile, on: Boolean, confirmRisky: Boolean, act: (HaAction) -> Unit) {
     val kb = LocalKbTheme.current
     when {
-        tile.hasSwitch && !(confirmRisky && tile.risky) -> Unit
+        tile.hasSwitch && !(confirmRisky && tile.risky) -> ClockSwitch(
+            on = on,
+            description = stringResource(R.string.ime_ha_tile_switch_desc, tile.name),
+        ) { act(HaAction.Toggle(tile.id, it)) }
         tile.value != null -> Text(
             tile.value,
             color = kb.suggestionText,

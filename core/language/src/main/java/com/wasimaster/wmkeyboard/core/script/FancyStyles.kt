@@ -1033,8 +1033,10 @@ object FancyStyles {
     /** The zalgo styles in force, as last handed to [useZalgo]. */
     val zalgoStyles: List<FancyStyle> get() = table.zalgo
 
+
     /** What every zalgo style's id starts with. */
     const val ZALGO_PREFIX = "zalgo"
+
 
     /**
      * A zalgo style at [level], named [name], or "Zalgo" and the level when

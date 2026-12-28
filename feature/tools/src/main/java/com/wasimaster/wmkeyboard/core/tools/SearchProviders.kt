@@ -52,6 +52,14 @@ object SearchProviders {
     fun searxFirst(settings: KeyboardSettings, pick: String? = null): Boolean =
         rows(settings, pick).firstOrNull()?.let(::backend) == SearchBackend.SEARXNG
 
+    /**
+     * Whether a search from the panel is handed to the browser (#1383): the
+     * browser row is the one picked, or the first in the list. [pick] as for
+     * [rows]; the AI's tools pass null and never get here.
+     */
+    fun handsToBrowser(settings: KeyboardSettings, pick: String? = null): Boolean =
+        rows(settings, pick).firstOrNull()?.let(::backend) == SearchBackend.BROWSER
+
     fun backend(row: ResolvedProvider): SearchBackend? = when (row.typeId) {
         ProviderTypes.SEARXNG.id -> SearchBackend.SEARXNG
         ProviderTypes.TAVILY.id -> SearchBackend.TAVILY

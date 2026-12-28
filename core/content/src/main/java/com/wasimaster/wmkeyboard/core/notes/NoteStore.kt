@@ -157,6 +157,18 @@ class NoteStore(
     @Synchronized
     fun tag(name: String): NoteTag? = tags.firstOrNull { it.name.equals(name, ignoreCase = true) }
 
+    /** How many notes on [shelf] carry each tag, keyed by the tag's canonical name. */
+    @Synchronized
+    fun tagCounts(shelf: NoteShelf = NoteShelf.ACTIVE): Map<String, Int> {
+        val counts = LinkedHashMap<String, Int>()
+        for (tag in tags) counts[tag.name] = 0
+        for (note in notes) {
+            if (!matches(note, NoteFilter(shelf))) continue
+            for (name in note.tags) counts[name] = (counts[name] ?: 0) + 1
+        }
+        return counts
+    }
+
     // ---- writing ---------------------------------------------------------
 
     @Synchronized

@@ -100,6 +100,17 @@ class GifCollections internal constructor(
         return true
     }
 
+    /** Puts [item] at the front of the recent GIFs. */
+    @Synchronized
+    fun recordSent(item: GifItem) {
+        load()
+        val stored = original(item)
+        recents.removeAll { it.item.id == stored.id }
+        recents.add(0, Entry(GifSaving.storable(stored)))
+        while (recents.size > MAX_RECENTS) recents.removeAt(recents.lastIndex)
+        save()
+    }
+
     @Synchronized
     fun clearRecents() {
         load()
@@ -169,6 +180,27 @@ class GifCollections internal constructor(
     }
 
     /**
+     * An offline GIF [id] was removed, and [provider] is the GIF it had been
+     * saved from. A favourite or recent GIF made from the offline one would
+     * now point at no file, so it points at the provider's instead.
+     */
+    @Synchronized
+    fun offlineRemoved(id: String, provider: GifItem) {
+        load()
+        fun moved(list: List<Entry>): ArrayList<Entry> =
+            if (list.any { it.item.id == provider.id }) {
+                // The provider's own entry stays, and the copy it may have with it.
+                list.filterTo(ArrayList()) { it.item.id != id }
+            } else {
+                list.mapTo(ArrayList()) { if (it.item.id == id) it.copy(item = provider) else it }
+            }
+        if ((favourites + recents).none { it.item.id == id }) return
+        favourites = moved(favourites)
+        recents = moved(recents)
+        save()
+    }
+
+    /**
      * Files [file] as the copy of favourite [id]. Copied, not moved: [file] is
      * usually the media cache's, which a send of the same GIF reads again.
      * False when [id] is no longer a favourite or the copy failed.
@@ -204,6 +236,10 @@ class GifCollections internal constructor(
         filesDir.deleteRecursively()
         save()
     }
+
+    /** Bytes the copies on the phone take. */
+    @Synchronized
+    fun copiesSize(): Long = filesDir.listFiles()?.sumOf { it.length() } ?: 0L
 
     /** The item the panel shows: the copy on the phone when there is one, here or among the offline GIFs. */
     private fun display(entry: Entry): GifItem {

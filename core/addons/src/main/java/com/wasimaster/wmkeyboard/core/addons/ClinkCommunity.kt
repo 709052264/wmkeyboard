@@ -27,6 +27,9 @@ object ClinkCommunity {
     const val SCHEME = "clink"
     const val HOST = "community"
 
+    /** The public page the links come from, for "see it on the web". */
+    const val PAGE_URL = "https://www.anti.ltd/store/clink/community"
+
     /** How many items one page of the public list holds; the list says when there are more. */
     const val PAGE_SIZE = 24
 
@@ -53,6 +56,10 @@ object ClinkCommunity {
         if (parts.size != 2 || !parts[0].equals(HOST, ignoreCase = true)) return null
         return parts[1].takeIf { ID.matches(it) }?.lowercase()
     }
+
+    /** One page of the public list, newest first. */
+    fun listUrl(offset: Int): String =
+        "https://www.anti.ltd/api/clink/community?includeVotes=true&offset=$offset&kind=&sort=newest"
 
     /** An item as the public list describes it. */
     data class Item(
@@ -93,8 +100,20 @@ object ClinkCommunity {
         return Page(items, hasMore)
     }
 
+    /** The picture inside a `data:image/…;base64,` URI, or null. Capped, since it comes off the web. */
+    @OptIn(ExperimentalEncodingApi::class)
+    fun previewBytes(dataUri: String?): ByteArray? {
+        val uri = dataUri ?: return null
+        if (!uri.startsWith("data:image/") || uri.length > MAX_PREVIEW_CHARS) return null
+        val comma = uri.indexOf(',')
+        if (comma < 0 || !uri.substring(0, comma).endsWith(";base64")) return null
+        return runCatching { Base64.decode(uri.substring(comma + 1)) }.getOrNull()
+    }
+
     /** Clink kinds whose exported file this keyboard reads: themes, custom layouts and actions (as plugins). */
     private val IMPORTABLE_KINDS = setOf("theme", "aesthetic", "layout", "action")
+
+    private const val MAX_PREVIEW_CHARS = 4 * 1024 * 1024
 
     private fun JsonObject.string(key: String): String? =
         (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content

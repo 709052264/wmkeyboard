@@ -21,6 +21,8 @@ class MmsVoice(
 ) {
     val bytes: Long get() = modelBytes + tokensBytes
 
+    fun modelUrl(): String = "${MmsVoices.BASE}/$code/model.onnx"
+    fun tokensUrl(): String = "${MmsVoices.BASE}/$code/tokens.txt"
 }
 
 /**

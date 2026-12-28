@@ -51,7 +51,7 @@ object QnnSpeech {
      */
     fun usable(): Boolean {
         if (!SherpaQnnNative.available) {
-            Unit
+            SherpaQnnNative.requestModules()
             return false
         }
         return EtNative.qnnRuntime() != null

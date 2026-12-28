@@ -49,3 +49,39 @@ internal fun rememberPluginPackage(request: Any, open: () -> InputStream): Plugi
     return check.result
 }
 
+/**
+ * The plugin files to ask about, each in a dialog of its own. Two requests are
+ * never the same one, even for the same file.
+ */
+internal class PluginInstallQueue<T> {
+
+    /** One dialog, for [file]. */
+    class Request<T>(val file: T)
+
+    /** The dialog to show, or null for none. */
+    var current: Request<T>? by mutableStateOf(null)
+        private set
+
+    private var waiting = emptyList<T>()
+
+    /** Asks about [files] in turn, in place of whatever was being asked about. */
+    fun start(files: List<T>) {
+        waiting = files
+        next()
+    }
+
+    /**
+     * Moves on from [request] and returns true. When its dialog is not the one
+     * showing any more, does nothing and returns false.
+     */
+    fun finish(request: Request<T>): Boolean {
+        if (current !== request) return false
+        next()
+        return true
+    }
+
+    private fun next() {
+        current = waiting.firstOrNull()?.let(::Request)
+        waiting = waiting.drop(1)
+    }
+}

@@ -15,6 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.wasimaster.wmkeyboard.R
+import com.wasimaster.wmkeyboard.app.launcher.LauncherShizukuRow
 import com.wasimaster.wmkeyboard.core.accessibility.AccessibilityEntries
 import com.wasimaster.wmkeyboard.core.accessibility.ScreenContextService
 import com.wasimaster.wmkeyboard.core.media.hasNotificationAccess
@@ -91,7 +92,7 @@ internal fun ShellFeaturesGroup(repository: SettingsRepository) {
                 ShellFeatures.setEnabled(context, it)
             }
         }
-        item(visible = enabled) { Unit }
+        item(visible = enabled) { LauncherShizukuRow() }
         item(visible = enabled && ShellAccess.suPresent, waitsOnSetting = ShellAccess.suPresent) {
             ToggleSetting(
                 R.string.tooldetail_launcher_root_title,

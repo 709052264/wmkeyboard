@@ -114,6 +114,7 @@ internal fun DebugLogScreen() {
             }
     }
 
+
     SettingsGroup(
         stringResource(R.string.shell_debug_log_report_title),
         info = stringResource(R.string.shell_debug_log_intro_body),

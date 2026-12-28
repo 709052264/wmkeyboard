@@ -59,6 +59,10 @@ object ClockSounds {
         return uri?.toString().orEmpty()
     }
 
+    /** Whether [sound] is the phone's default alarm sound, whatever that is set to. */
+    fun isPhoneDefault(sound: String): Boolean =
+        sound == RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)?.toString()
+
     /**
      * Keeps the right to read a picked file past this run of the app, which is
      * when the alarm needs it. False when the app it came from grants no such

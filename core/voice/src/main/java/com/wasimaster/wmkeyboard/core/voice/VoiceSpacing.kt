@@ -8,6 +8,27 @@ package com.wasimaster.wmkeyboard.core.voice
 object VoiceSpacing {
 
     /**
+     * Whether a phrase that lands behind [beforeChar] needs a space in front
+     * of it: it does behind a word or a mark, not behind a space, an opening
+     * bracket or quote, or at the start of the field.
+     *
+     * What follows the caret does not matter. A space or a line break there
+     * used to count as the separation, but it stands behind the phrase, not in
+     * front of it: a note that keeps a line break after the caret had every
+     * phrase after the first glued to the one before ("hello thereand then").
+     */
+    fun needsLeadingSpace(beforeChar: Char?): Boolean =
+        beforeChar != null && !beforeChar.isWhitespace() && beforeChar !in OPENERS && !spaceless(beforeChar.code)
+
+    /**
+     * Trailing space is needed if text after cursor is a letter or digit (e.g. start of word)
+     * AND text before cursor is whitespace (or start of line).
+     */
+    fun needsTrailingSpace(beforeChar: Char?, afterChar: Char?): Boolean =
+        afterChar != null && afterChar.isLetterOrDigit() && !spaceless(afterChar.code) &&
+            (beforeChar == null || beforeChar.isWhitespace())
+
+    /**
      * Formats dictated [text] by prepending a leading space and/or appending a trailing space
      * according to [needsLeading] and [needsTrailing]. A phrase that opens
      * with a closing mark (a spoken comma or full stop) gets no space in front

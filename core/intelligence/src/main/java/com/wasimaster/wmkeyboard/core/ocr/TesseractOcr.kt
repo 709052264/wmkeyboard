@@ -126,7 +126,7 @@ object TesseractOcr {
         return withContext(dispatcher) {
             val engine = engineFor(filesDir, pack)
             if (engine == 0L) {
-                Unit
+                OcrPacks.markBroken(filesDir, pack)
                 throw TesseractException(TesseractException.Reason.PACK_BROKEN, "Tesseract would not load $pack")
             }
             OcrThresholding.bestRead { method -> readOnce(engine, argb, method) }

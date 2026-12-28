@@ -249,6 +249,7 @@ internal fun closesQuote(textBefore: String, quote: Char): Boolean {
 /** The curly quote that opens what [CLOSING_QUOTE] closes. */
 private const val CURLY_OPENING_QUOTE = '“'
 
+
 /**
  * The quote that can only close a quotation, which the auto-space after
  * punctuation follows wherever it lands. Only the curly close quote: the

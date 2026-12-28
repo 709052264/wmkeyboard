@@ -78,6 +78,10 @@ internal object SettingsAssistantSession {
             scopeOrNull = value
         }
 
+    /** Back to the app's own scope, made again on next use; for tests that swapped it. */
+    internal fun restoreAppScope() {
+        scopeOrNull = null
+    }
     internal var io: CoroutineDispatcher = Dispatchers.IO
 
     private var job: Job? = null
@@ -124,6 +128,11 @@ internal object SettingsAssistantSession {
         _page.value = pendingPage
         pendingPage = null
         return pendingQuestion.also { pendingQuestion = "" }
+    }
+
+    /** "This page" means nothing in particular any more. */
+    fun dropPage() {
+        _page.value = null
     }
 
     private val refs = SettingRefs()
@@ -174,6 +183,10 @@ internal object SettingsAssistantSession {
             ?: local.firstOrNull { it.localModelId == settings.ai.localModelId }
             ?: local.firstOrNull()
     }
+
+    /** The [SettingsSearchEntry.key] a `setting:` link in an answer names, or null when it names none. */
+    fun linkedKey(url: String): String? =
+        if (url.startsWith(SettingRefs.LINK_SCHEME)) refs.keyFor(url) else null
 
     /**
      * What a question needs from outside the session: the rows that can answer
@@ -331,6 +344,14 @@ internal object SettingsAssistantSession {
         meteredAsked = false
     }
 
+    /** [clear], and forgets a model pick too, so one JVM test (#828) starts where no other left it. */
+    internal fun resetForTest() {
+        clear()
+        _chosen.value = null
+        _page.value = null
+        hand("", null)
+    }
+
     /** Cards with an Apply or an Undo still writing; a second press on one is ignored. */
     private val writing: MutableSet<Int> = Collections.synchronizedSet(HashSet())
 
@@ -389,6 +410,15 @@ internal object SettingsAssistantSession {
 
     internal suspend fun applyAll(ids: List<Int>, store: Store) {
         for (id in ids) apply(id, store)
+    }
+
+    /** Puts each of [ids] back, the last one first. */
+    suspend fun undoAll(ids: List<Int>, repository: SettingsRepository) {
+        undoAll(ids, storeOf(repository))
+    }
+
+    internal suspend fun undoAll(ids: List<Int>, store: Store) {
+        for (id in ids.asReversed()) undo(id, store)
     }
 
     /** Puts proposal [id] back, unless the setting has been changed since it was applied. */

@@ -444,6 +444,26 @@ object NoteRichEdits {
         return rewrite(read, d, lines, views) { marks, va, vb -> cut(marks, va, vb) { true } }
     }
 
+    /**
+     * The marks on the letter before the caret, or on every selected letter:
+     * what the format sheet shows as on.
+     */
+    fun marksAt(draft: NoteDraft): Set<NoteMark> {
+        val d = draft.clamped()
+        val read = NoteMarkup.read(d.text)
+        val line = read.lines[read.lineAt(d.start)]
+        if (!line.kind.inline) return emptySet()
+        val v = NoteMarkup.visible(read, line)
+        val (va, vb) = span(v, d)
+        if (d.collapsed || vb <= va) {
+            val x = (if (va > 0) va - 1 else va)
+            return v.marks.filter { it.start <= x && it.end > x }.map { it.mark }.toSet()
+        }
+        return v.marks.map { it.mark }.distinct().filter { mark ->
+            (va until vb).all { x -> v.marks.any { it.mark == mark && it.start <= x && it.end > x } }
+        }.toSet()
+    }
+
     /** The lines a selection touches; a selection ending at a line's start leaves that line out. */
     private fun touched(read: NoteMarkup.Read, d: NoteDraft): List<NoteMarkup.Line> {
         val first = read.lineAt(d.start)
@@ -512,6 +532,14 @@ object NoteRichEdits {
     }
 
     // ---- paragraph styles ----
+
+    /** The style of the line the caret is on, or null for a line that is not text (a table, a picture). */
+    fun blockAt(draft: NoteDraft): NoteBlockStyle? {
+        val d = draft.clamped()
+        val read = NoteMarkup.read(d.text)
+        val line = read.lines[read.lineAt(d.start)]
+        return styleOf(line)
+    }
 
     private fun styleOf(line: NoteMarkup.Line): NoteBlockStyle? = when (line.kind) {
         LineKind.PARAGRAPH -> NoteBlockStyle.BODY
@@ -734,6 +762,52 @@ object NoteRichEdits {
 
     /** The address a note's own picture is written with: the attachments folder beside `notes.json`. */
     fun imageUrl(name: String): String = "attachments/$name"
+
+    /** [names] (attachment file names) at the caret, side by side in pairs. */
+    fun insertImages(draft: NoteDraft, names: List<String>): NoteDraft {
+        if (names.isEmpty()) return draft
+        val lines = names.chunked(2).joinToString("\n") { pair -> NoteMarkup.imageLine(pair.map(::imageUrl)) }
+        return insertBlock(draft, lines)
+    }
+
+    /**
+     * Line [lineIndex]'s pictures one to a line ([sideBySide] false), or
+     * joined with the pictures on the next line, else the line before, into
+     * one row ([sideBySide] true).
+     */
+    fun imagesLayout(text: String, lineIndex: Int, sideBySide: Boolean): String {
+        val read = NoteMarkup.read(text)
+        val line = read.lines.getOrNull(lineIndex)?.takeIf { it.kind == LineKind.IMAGES } ?: return text
+        val urls = NoteMarkup.images(text.substring(line.start, line.end)).map { it.second }
+        if (!sideBySide) {
+            if (urls.size < 2) return text
+            return text.substring(0, line.start) + urls.joinToString("\n") { NoteMarkup.imageLine(listOf(it)) } + text.substring(line.end)
+        }
+        val next = read.lines.getOrNull(lineIndex + 1)?.takeIf { it.kind == LineKind.IMAGES }
+        val prev = read.lines.getOrNull(lineIndex - 1)?.takeIf { it.kind == LineKind.IMAGES }
+        return when {
+            next != null -> {
+                val more = NoteMarkup.images(text.substring(next.start, next.end)).map { it.second }
+                text.substring(0, line.start) + NoteMarkup.imageLine(urls + more) + text.substring(next.end)
+            }
+            prev != null -> {
+                val more = NoteMarkup.images(text.substring(prev.start, prev.end)).map { it.second }
+                text.substring(0, prev.start) + NoteMarkup.imageLine(more + urls) + text.substring(line.end)
+            }
+            else -> text
+        }
+    }
+
+    /** Picture [index] off line [lineIndex]; the line goes with its last picture. */
+    fun removeImage(text: String, lineIndex: Int, index: Int): String {
+        val read = NoteMarkup.read(text)
+        val line = read.lines.getOrNull(lineIndex)?.takeIf { it.kind == LineKind.IMAGES } ?: return text
+        val urls = NoteMarkup.images(text.substring(line.start, line.end)).map { it.second }.toMutableList()
+        if (index !in urls.indices) return text
+        urls.removeAt(index)
+        if (urls.isEmpty()) return removeLine(text, line.start, line.end).text
+        return text.substring(0, line.start) + NoteMarkup.imageLine(urls) + text.substring(line.end)
+    }
 
     // ---- moving ----
 
